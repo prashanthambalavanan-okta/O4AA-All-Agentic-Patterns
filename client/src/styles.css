@@ -599,7 +599,7 @@ body {
 .steps .st-title { font-weight: 600; }
 .steps .st-route { font-size: 12.5px; color: var(--ink3); }
 .steps details p { margin: 8px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--ink2); }
-.actions { display: flex; align-items: center; gap: 10px; margin-top: 28px; }
+.actions { max-width: 720px; display: flex; align-items: center; gap: 10px; margin-top: 20px; position: sticky; bottom: 0; z-index: 2; background: #fff; padding: 12px 0 14px; border-top: 1px solid var(--line); }
 .btn-open { flex: 1; background: var(--accent); color: #fff; border: 0; border-radius: 10px; padding: 14px 22px; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
 .btn-open:hover { filter: brightness(1.1); }
 .btn-open:disabled { opacity: .45; cursor: default; filter: none; }
@@ -638,15 +638,22 @@ body {
 .rail-line:last-child { height: 60px; }
 @media (max-width: 900px) { .rail { display: none; } }
 
-/* Flow block diagram */
-.dg-figure { margin: 0; }
+/* Flow diagram (swimlane, derived from the sequence diagram) */
+.dg-figure { margin: 0; max-width: 720px; }
 .dg { width: 100%; height: auto; display: block; background: #fafbfd; border: 1px solid var(--line); border-radius: 12px; }
 .dg-line { stroke: var(--accent); stroke-width: 2.2; fill: none; }
-.dg-line.dashed { stroke-dasharray: 5 4; opacity: .6; }
+.dg-line.dashed { stroke: #8a93a6; stroke-dasharray: 5 4; }
 .dg-arrowhead { fill: var(--accent); }
+.dg-arrowhead.dim { fill: #8a93a6; }
+.dg-label { font-size: 12px; font-weight: 700; }
+.dg-sub { font-size: 10px; font-weight: 500; opacity: .85; }
+.dg-badge { fill: #fff; stroke: var(--accent); stroke-width: 1.6; }
+.dg-step { font-size: 11px; font-weight: 700; fill: var(--accent); }
+.dg-edge-label { font-size: 11.5px; font-weight: 600; fill: var(--ink2); stroke: #fafbfd; stroke-width: 4px; paint-order: stroke; }
+.dg-item.dashed .dg-badge { stroke: #8a93a6; stroke-dasharray: 3 2; }
+.dg-item.dashed .dg-step { fill: #6b7488; }
+.dg-item.dashed .dg-edge-label { font-style: italic; fill: var(--ink3); }
 .dg-node rect { stroke-width: 1.5; }
-.dg-label { font-size: 12.5px; font-weight: 700; }
-.dg-sub { font-size: 10.5px; font-weight: 500; }
 .dg-actor rect, .dg-swatch.dg-actor { fill: var(--accent-soft); stroke: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
 .dg-actor text { fill: var(--accent); }
 .dg-agent rect, .dg-swatch.dg-agent { fill: var(--accent); stroke: var(--accent); background: var(--accent); border-color: var(--accent); }
@@ -657,14 +664,10 @@ body {
 .dg-res text { fill: var(--ink); }
 .dg-tp rect, .dg-swatch.dg-tp { fill: var(--warn-soft); stroke: #d9ad63; background: var(--warn-soft); border-color: #d9ad63; }
 .dg-tp text { fill: var(--warn); }
-.dg-badge { fill: #fff; stroke: var(--accent); stroke-width: 1.6; }
-.dg-step { font-size: 11.5px; font-weight: 700; fill: var(--accent); }
-.dg-edge-label { font-size: 11.5px; font-weight: 600; fill: var(--ink2); stroke: #fafbfd; stroke-width: 4px; paint-order: stroke; }
-.dg-item.dashed .dg-badge { stroke-dasharray: 3 2; }
 .dg-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 12px; color: var(--ink3); }
 .dg-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .dg-swatch { width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid; display: inline-block; }
-.dg-swatch.dg-dash { border: 0; border-top: 2px dashed var(--accent); border-radius: 0; height: 0; width: 18px; opacity: .6; background: none; }
+.dg-swatch.dg-dash { border: 0; border-top: 2px dashed #8a93a6; border-radius: 0; height: 0; width: 18px; opacity: .6; background: none; }
 .stepdetails { margin-top: 14px; }
 .stepdetails > summary { cursor: pointer; font-size: 13.5px; font-weight: 650; color: var(--ink2); padding: 4px 0; }
 .stepdetails .steps { margin-top: 12px; }

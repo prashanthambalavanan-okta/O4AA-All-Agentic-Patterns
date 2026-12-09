@@ -11,7 +11,7 @@
     "build": "npm --prefix client install && npm --prefix client run build",
     "start": "NODE_ENV=production node server/index.js",
     "client:install": "npm --prefix client install",
-    "test": "node --test client/src/taxonomy.test.js"
+    "test": "node --test client/src/taxonomy.test.js client/src/flowSequence.test.js client/src/flowBlocks.test.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",

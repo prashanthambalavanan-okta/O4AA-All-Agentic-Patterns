@@ -16,16 +16,16 @@ Source mockup: `agent-patterns-sidepanes.html` — a **visual direction**, not a
 |---|---|
 | 1 | New project `~/Code/Code-Projects/O4AA-All-Agentic-Patterns`; `server/` copied unchanged; client rebuilt on React 18 + Vite (no new framework). |
 | 2 | Same ports as the old app (existing Okta redirect URIs keep working; the two apps never run together). Keep port env-configurable. |
-| 3 | Header title: **Agent Use Case Patterns**. The "Okta demo environment" text is **removed**. |
-| 4 | Root switcher = **two tabs** above the pane strip: **Agent Use Case Patterns** and **Agent Authentication Patterns**. |
+| 3 | Header title: **Agent Authorization Patterns**. The "Okta demo environment" text is **removed**. |
+| 4 | Root switcher = **two tabs** above the pane strip: **Agent Authorization Patterns** and **Agent Authentication Patterns**. |
 | 5 | Gateway uses the Human-identity green. Blue `--gw` tokens and the `gw` flag are dropped. |
 | 6 | Old app retires only after the new one is fully tested; until then it is the regression baseline and server fixes are backported. |
 
 ## 3. New information architecture
 
 ```
-Header:  [● Agent Use Case Patterns]                         user name · Sign out
-Tabs:    [ Agent Use Case Patterns ] [ Agent Authentication Patterns ]
+Header:  [● Agent Authorization Patterns]                         user name · Sign out
+Tabs:    [ Agent Authorization Patterns ] [ Agent Authentication Patterns ]
 Crumbs:  All patterns / Human identity / Single agent / <flow>
 
 Tab 1 (Use Case):   Identity → Pattern → Flow list → Flow detail
@@ -89,7 +89,7 @@ Mockup id → real id: hi-xaa-agent=`xaa`, hi-xaa-web=`xaa-webapp`, hi-saml=`hi-
 ## 5. Flow workspace layout (kept, lightly refreshed)
 
 ```
-┌ Header ─ Agent Use Case Patterns ──────────────── user · Sign out ┐
+┌ Header ─ Agent Authorization Patterns ──────────────── user · Sign out ┐
 │ Crumbs: All patterns / HI / Single agent / Cross-App Access …     │
 ├───────────────────────────────┬───────────────────────────────────┤
 │ Chat pane                     │ [Sequence][Architecture][Tester]  │
@@ -148,6 +148,7 @@ No open items. Next step: Phase 0 (scaffold).
 - Classification lives in `client/src/taxonomy.js` (`CLASSIFICATION`, `MECH_OF`); tests in `taxonomy.test.js` (`npm test`).
 - Diagram boxes with no flow yet are not shown: HI → API → OAuth 2.0 → Inventory API; HI → Agent → MCP → STS (3P) / XAA (3P); NHI → API → Secrets / Service Account / Okta Protected resource → Okta Protected API.
 - `sts-github` stays hidden via `HIDDEN_FLOWS`.
+- **"How it flows" block diagram** in the detail pane: boxes and arrows are generated from each flow's Mermaid sequence diagram in `architecture.js` (`flowSequence.js` parses it, `flowBlocks.js` groups steps per arrow), so they always match the Sequence tab; only box positions (`POS`) and a few short labels are authored. Tests in `flowSequence.test.js` / `flowBlocks.test.js` check every party is placed and every numbered step is drawn. Max 720px wide; the Open flow / Tester bar is sticky at the bottom of the pane.
 
 ## 12. Status / not yet done
 - Not yet run end to end with real logins (ports 8080/5173 were held by the old app). Checklist: every flow, a2a/saml/webapp logins, Tester, Scheduler, STS consent + revoke, auth patterns.

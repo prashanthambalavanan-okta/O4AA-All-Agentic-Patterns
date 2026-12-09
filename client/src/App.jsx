@@ -152,7 +152,7 @@ export default function App() {
         <div className="header-left">
           <div className="brand">
             <span className="brand-mark" aria-hidden="true" />
-            <span className="brand-name">Agent Use Case Patterns</span>
+            <span className="brand-name">Agent Authorization Patterns</span>
           </div>
         </div>
         {state.authenticated && (

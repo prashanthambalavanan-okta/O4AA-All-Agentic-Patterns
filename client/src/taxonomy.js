@@ -5,7 +5,7 @@ import { FLOWS, AUTH_PATTERN_FLOWS } from './flows.js';
 import { ARCHITECTURE } from './architecture.js';
 
 export const ROOTS = [
-  { id: 'use-case', label: 'Agent Use Case Patterns' },
+  { id: 'use-case', label: 'Agent Authorization Patterns' },
   { id: 'auth', label: 'Agent Authentication Patterns' },
 ];
 
