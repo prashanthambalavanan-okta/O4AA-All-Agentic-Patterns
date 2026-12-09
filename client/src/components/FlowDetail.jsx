@@ -1,4 +1,5 @@
 import React from 'react';
+import FlowDiagram from './FlowDiagram.jsx';
 import { MECHANISMS, mechanismOf, classify, flowTitle, flowSub, tokenPath, flowSteps } from '../taxonomy.js';
 
 const PARTY = { '1P': 'First party', '3P': 'Third party' };
@@ -67,9 +68,12 @@ export default function FlowDetail({ flow: f, onOpen, onTester, notConfigured, e
         <h5>Token path</h5>
         <TokenChain nodes={tokenPath(f)} />
 
+        <h5>How it flows</h5>
+        <FlowDiagram flow={f} />
+
         {steps.length > 0 && (
-          <>
-            <h5>What happens</h5>
+          <details className="stepdetails">
+            <summary>Step details ({steps.length})</summary>
             <ol className="steps">
               {steps.map((s) => (
                 <li key={s.id}>
@@ -84,7 +88,7 @@ export default function FlowDetail({ flow: f, onOpen, onTester, notConfigured, e
                 </li>
               ))}
             </ol>
-          </>
+          </details>
         )}
 
         <div className="actions">

@@ -637,3 +637,34 @@ body {
 .rail-node { padding: 6px 10px; border-radius: 99px; border: 2px solid var(--c); color: var(--c); background: #fff; font-size: 12px; font-weight: 700; letter-spacing: .02em; }
 .rail-line:last-child { height: 60px; }
 @media (max-width: 900px) { .rail { display: none; } }
+
+/* Flow block diagram */
+.dg-figure { margin: 0; }
+.dg { width: 100%; height: auto; display: block; background: #fafbfd; border: 1px solid var(--line); border-radius: 12px; }
+.dg-line { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+.dg-line.dashed { stroke-dasharray: 5 4; opacity: .6; }
+.dg-arrowhead { fill: var(--accent); }
+.dg-node rect { stroke-width: 1.5; }
+.dg-label { font-size: 12.5px; font-weight: 700; }
+.dg-sub { font-size: 10.5px; font-weight: 500; }
+.dg-actor rect, .dg-swatch.dg-actor { fill: var(--accent-soft); stroke: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
+.dg-actor text { fill: var(--accent); }
+.dg-agent rect, .dg-swatch.dg-agent { fill: var(--accent); stroke: var(--accent); background: var(--accent); border-color: var(--accent); }
+.dg-agent text { fill: #fff; }
+.dg-okta rect, .dg-swatch.dg-okta { fill: #1c2540; stroke: #1c2540; background: #1c2540; border-color: #1c2540; }
+.dg-okta text { fill: #fff; }
+.dg-res rect, .dg-swatch.dg-res { fill: #eef1f6; stroke: #aab3c5; background: #eef1f6; border-color: #aab3c5; }
+.dg-res text { fill: var(--ink); }
+.dg-tp rect, .dg-swatch.dg-tp { fill: var(--warn-soft); stroke: #d9ad63; background: var(--warn-soft); border-color: #d9ad63; }
+.dg-tp text { fill: var(--warn); }
+.dg-badge { fill: #fff; stroke: var(--accent); stroke-width: 1.6; }
+.dg-step { font-size: 11.5px; font-weight: 700; fill: var(--accent); }
+.dg-edge-label { font-size: 11.5px; font-weight: 600; fill: var(--ink2); stroke: #fafbfd; stroke-width: 4px; paint-order: stroke; }
+.dg-item.dashed .dg-badge { stroke-dasharray: 3 2; }
+.dg-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 12px; color: var(--ink3); }
+.dg-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.dg-swatch { width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid; display: inline-block; }
+.dg-swatch.dg-dash { border: 0; border-top: 2px dashed var(--accent); border-radius: 0; height: 0; width: 18px; opacity: .6; background: none; }
+.stepdetails { margin-top: 14px; }
+.stepdetails > summary { cursor: pointer; font-size: 13.5px; font-weight: 650; color: var(--ink2); padding: 4px 0; }
+.stepdetails .steps { margin-top: 12px; }
