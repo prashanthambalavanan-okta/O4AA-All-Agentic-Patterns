@@ -267,6 +267,7 @@ export const FLOWS = {
       'Google does not accept id-JAGs, so the agent redeems the id-JAG at an Okta Custom Authorization Server whose audience is the Google workload identity provider. Google STS trusts that Okta issuer and swaps the token for a short-lived federated token, which the agent uses to query BigQuery as the user, or to reach Google Drive by impersonating a service account. No Google service account key anywhere.',
     accent: '#4285f4',
     resourceParty: '3P',
+    testNote: 'Use oktaforai@o4aa.atko.rocks for testing',
     suggestions: [
       { label: 'Query BigQuery', text: 'Query BigQuery' },
       { label: 'List my Drive files (DWD)', text: 'List my Google Drive files' },
