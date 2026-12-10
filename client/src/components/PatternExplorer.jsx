@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import {
-  ROOTS, IDENTITIES, TARGETS, identitiesWithFlows, identityCount, targetsFor, countFor,
+  IDENTITIES, TARGETS, identitiesWithFlows, identityCount, targetsFor, countFor,
   flowsFor, authFlows, flowTitle, flowSub, MECHANISMS, mechCount, mechanismOf, normalizeNav,
 } from '../taxonomy.js';
 import FlowDetail, { FlowFlag } from './FlowDetail.jsx';
@@ -138,7 +138,9 @@ export default function PatternExplorer({ nav, onNav, onOpen, onTester, authp = 
               <span className="row2">
                 <span className={`mech mech-${mechanismOf(f.id)}`} title={MECHANISMS[mechanismOf(f.id)]?.name}>{mechanismOf(f.id)}</span>
                 <FlowFlag f={f} />
-                {!f.hideParties && f.resourceParty === '3P' && <span className="badge p3" title="Third-party resource">3P resource</span>}
+                {!f.hideParties && (f.resourceParty === '3P'
+                  ? <span className="badge p3" title="Third-party resource">3P resource</span>
+                  : <span className="badge" title="First-party resource">1P resource</span>)}
               </span>
             </Item>
           ))}
@@ -172,16 +174,7 @@ export default function PatternExplorer({ nav, onNav, onOpen, onTester, authp = 
     : 'Choose a flow to read how it works and open it.');
 
   return (
-    <div className="explorer">
-      <div className="root-tabs" role="tablist" aria-label="Pattern type">
-        {ROOTS.map((r) => (
-          <button key={r.id} type="button" role="tab" aria-selected={nav.root === r.id}
-            className={`root-tab ${nav.root === r.id ? 'active' : ''}`}
-            onClick={() => nav.root !== r.id && onNav({ root: r.id, identity: null, target: null, flow: null, mech: '' })}>
-            {r.label}
-          </button>
-        ))}
-      </div>
+    <div className="explorer-body">
       {!isAuth && (
         <div className="filters" role="group" aria-label="Filter by mechanism">
           <span className="filters-label">Mechanism</span>

@@ -42,7 +42,7 @@ export async function requestResourceToken(idToken, ov = {}) {
   if (scope) bodyParams.scope = scope;
 
   const { captured, responseBody, ok } = await captureFormPost(
-    { id: 'T2', title: 'Resource Token Exchange', badge: 'STS', from: 'Agent', to: 'Okta Org Server', tokenField: 'access_token' },
+    { id: 'T2', title: ov.title ?? 'GitHub Token Request (STS)', badge: 'STS', from: 'Agent', to: 'Okta Org Server', tokenField: 'access_token' },
     tokenUrl,
     {},
     bodyParams

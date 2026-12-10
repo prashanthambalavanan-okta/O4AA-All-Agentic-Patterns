@@ -167,7 +167,7 @@ export async function requestPatternIdJag(agent, idToken) {
   if (ap.resource) params.resource = ap.resource;
   const r = await postAs(
     agent,
-    { id: 'T2', title: 'Token Exchange', badge: 'ID-JAG', from: 'Agent', to: 'IdP', tokenField: 'access_token' },
+    { id: 'T2', title: 'ID-JAG Request for Inventory MCP', badge: 'ID-JAG', from: 'Agent', to: 'IdP', tokenField: 'access_token' },
     ap.t2TokenUrl,
     params
   );

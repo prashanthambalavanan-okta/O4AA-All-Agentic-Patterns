@@ -67,7 +67,7 @@ export async function exchangeAtGoogleSts(oktaAccessToken, ov = {}) {
   const { captured, responseBody, ok } = await captureFormPost(
     {
       id: ov.id || 'T4',
-      title: 'Google STS Token Exchange → Federated Token',
+      title: 'Federated Token Request (Google STS)',
       badge: 'Google Token',
       from: 'Agent',
       to: 'Google STS',
@@ -245,7 +245,7 @@ export async function runGoogleWifFlow(idToken, steps, action = 'bigquery', { wo
     scope: g.scopes,
     resource: g.resource || '',
   });
-  t2.step.title = 'Token Exchange → ID-JAG (for the Google Custom AS)';
+  t2.step.title = 'ID-JAG Request for Google Cloud';
   t2.step.to = 'Okta Org Server';
   steps.push(t2.step);
   if (!t2.ok) return 'The token exchange (id-JAG) request failed — see step T2 for the error response.';

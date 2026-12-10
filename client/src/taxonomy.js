@@ -3,11 +3,17 @@
 // says where each flow sits (identity → target) and derives display text from it.
 import { FLOWS, AUTH_PATTERN_FLOWS } from './flows.js';
 import { ARCHITECTURE } from './architecture.js';
+import { getNode, MAP_ROOTS } from './patternMap.js';
 
+// Top-level tabs. `label` is the tab text, `title` the header text while the tab is open.
 export const ROOTS = [
-  { id: 'use-case', label: 'Agent Authorization Patterns' },
-  { id: 'auth', label: 'Agent Authentication Patterns' },
+  { id: 'hi-map', label: 'Human Identity · Agent Authorization', title: 'Human Identity · Agent Authorization Patterns' },
+  { id: 'nhi-map', label: 'Non-Human Identity · Agent Authorization', title: 'Non-Human Identity · Agent Authorization Patterns' },
+  { id: 'use-case', label: 'Find Your Pattern', title: 'Agent Authorization Patterns' },
+  { id: 'auth', label: 'Agent Authentication Patterns', title: 'Agent Authentication Patterns' },
 ];
+export const DEFAULT_ROOT = 'hi-map';
+export const isMapRoot = (root) => !!MAP_ROOTS[root];
 
 export const IDENTITIES = {
   HI: {
@@ -132,10 +138,15 @@ export const flowSub = (f) => f.note || f.tagline;
 export const tokenPath = (f) => f.tagline.split('→').map((s) => s.trim()).filter(Boolean);
 export const flowSteps = (f) => ARCHITECTURE[f.id]?.steps || [];
 
-// ── Routing: #/use-case/HI/single/xaa?m=XAA  ·  #/auth/authp-pkjwt ──
+// ── Routing: #/hi-map/HI.gateway.mcp.sts  ·  #/use-case/HI/single/xaa?m=XAA  ·  #/auth/authp-pkjwt ──
 export function parseHash(hash) {
   const [path, query = ''] = (hash || '').replace(/^#\/?/, '').split('?');
   const [root, a, b, c] = path.split('/').filter(Boolean);
+  if (!root) return { root: DEFAULT_ROOT, identity: null, target: null, flow: null, mech: '', node: null };
+  if (isMapRoot(root)) {
+    const node = a && getNode(a)?.identity === MAP_ROOTS[root] ? a : null;
+    return { root, identity: null, target: null, flow: null, mech: '', node };
+  }
   if (root === 'auth') return { root: 'auth', identity: null, target: null, flow: a && isAuthFlow(a) ? a : null, mech: '' };
   const m = new URLSearchParams(query).get('m');
   const mech = MECHANISMS[m] ? m : '';
@@ -145,6 +156,7 @@ export function parseHash(hash) {
   return normalizeNav({ root: 'use-case', identity, target, flow, mech });
 }
 export function buildHash(nav) {
+  if (isMapRoot(nav.root)) return nav.node ? `#/${nav.root}/${nav.node}` : `#/${nav.root}`;
   if (nav.root === 'auth') return nav.flow ? `#/auth/${nav.flow}` : '#/auth';
   const path = '#/' + ['use-case', nav.identity, nav.identity && nav.target, nav.target && nav.flow].filter(Boolean).join('/');
   return nav.mech ? `${path}?m=${nav.mech}` : path;

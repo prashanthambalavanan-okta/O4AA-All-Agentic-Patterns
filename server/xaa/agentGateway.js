@@ -420,7 +420,7 @@ export async function runAgentGatewayXaaFlow(subjectToken, steps) {
     scope: scope || '',
     resource: x.resource || '',
   });
-  t2.step.title = 'Token Exchange → ID-JAG';
+  t2.step.title = 'ID-JAG Request for Agent Gateway';
   t2.step.to = 'Okta (Org AS)';
   t2.step.note = `subject_token = the web app’s access_token; audience = ${x.audience || issuer} (the gateway authorization server).`;
   steps.push(t2.step);

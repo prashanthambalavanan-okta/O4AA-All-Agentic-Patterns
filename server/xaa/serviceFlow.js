@@ -36,7 +36,7 @@ export async function requestServiceToken(cfg = config.service) {
   if (cfg.t1Resource) bodyParams.resource = cfg.t1Resource;
 
   const { captured, responseBody, ok } = await captureFormPost(
-    { id: 'T1', title: 'Client Credentials', badge: 'Access Token', from: 'Service App', to: 'Okta', tokenField: 'access_token' },
+    { id: 'T1', title: 'Service App Token Request', badge: 'Access Token', from: 'Service App', to: 'Okta', tokenField: 'access_token' },
     cfg.t1TokenUrl,
     {},
     bodyParams
@@ -82,7 +82,7 @@ export async function requestServiceIdJag(serviceToken, ov = {}) {
   if (resource) bodyParams.resource = resource;
 
   const { captured, responseBody, ok } = await captureFormPost(
-    { id: 'T2', title: 'Token Exchange', badge: 'ID-JAG', from: 'Agent', to: 'IdP', tokenField: 'access_token' },
+    { id: 'T2', title: 'ID-JAG Request for Inventory MCP', badge: 'ID-JAG', from: 'Agent', to: 'IdP', tokenField: 'access_token' },
     tokenUrl,
     {},
     bodyParams

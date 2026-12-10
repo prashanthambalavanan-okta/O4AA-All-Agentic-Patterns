@@ -95,7 +95,7 @@ export async function runXaaAtlassianFlow(idToken, steps, action) {
     scope: cfg.scopes,
     resource: cfg.resource || '',
   });
-  t2.step.title = 'Token Exchange → ID-JAG (for Atlassian)';
+  t2.step.title = 'ID-JAG Request for Atlassian';
   steps.push(t2.step);
   if (!t2.ok) return 'The token exchange (id-JAG) request failed — see step T2 for the error response.';
 

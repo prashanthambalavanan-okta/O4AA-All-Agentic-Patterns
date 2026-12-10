@@ -36,7 +36,7 @@ export async function requestIdJag(subjectToken, subjectTokenType = TOKEN_TYPE_I
     return {
       step: {
         id: 'T2',
-        title: 'Token Exchange',
+        title: 'ID-JAG Request for Inventory MCP',
         badge: 'ID-JAG',
         from: 'Agent',
         to: 'IdP',
@@ -66,7 +66,7 @@ export async function requestIdJag(subjectToken, subjectTokenType = TOKEN_TYPE_I
   const { captured, responseBody, ok } = await captureFormPost(
     {
       id: 'T2',
-      title: 'Token Exchange',
+      title: 'ID-JAG Request for Inventory MCP',
       badge: 'ID-JAG',
       from: 'Agent',
       to: 'IdP',

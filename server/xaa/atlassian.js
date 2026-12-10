@@ -59,7 +59,7 @@ export async function requestAtlassianToken(rawSecret) {
   const ok = status >= 200 && status < 300 && !!body?.access_token;
   const step = {
     id: 'T3',
-    title: 'Get Atlassian Token',
+    title: 'Atlassian Token Request',
     badge: 'Atlassian',
     from: 'Agent',
     to: 'Atlassian',

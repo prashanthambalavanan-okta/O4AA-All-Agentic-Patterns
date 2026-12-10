@@ -29,7 +29,7 @@ export const ARCHITECTURE = {
       },
       {
         id: 'T2',
-        title: 'Token Exchange → id-JAG',
+        title: 'ID-JAG Request for Inventory MCP',
         from: 'Agent',
         to: 'Okta (IdP)',
         description: 'RFC 8693 token-exchange: subject_token = the user’s id_token from T1, requested_token_type = id-JAG. Authenticated as the agent client via private_key_jwt.',
@@ -92,7 +92,7 @@ export const ARCHITECTURE = {
       },
       {
         id: 'T2',
-        title: 'Token Exchange → id-JAG',
+        title: 'ID-JAG Request for Inventory MCP',
         from: 'Agent',
         to: 'Okta (IdP)',
         description: 'RFC 8693 token-exchange: subject_token = the web-app client’s access_token (not an id_token), requested_token_type = id-JAG. Here the agent switches back to its own client identity and authenticates with private_key_jwt.',
@@ -151,14 +151,14 @@ export const ARCHITECTURE = {
       },
       {
         id: 'T2',
-        title: 'SAML → Refresh Token',
+        title: 'Refresh Token Request (SAML assertion)',
         from: 'Agent',
         to: 'Okta (IdP)',
         description: 'Token-exchange: subject_token = the SAML assertion (subject_token_type=saml2), requested_token_type = refresh_token, scope = openid offline_access.',
       },
       {
         id: 'T3',
-        title: 'Refresh Token → id-JAG',
+        title: 'ID-JAG Request for Inventory MCP',
         from: 'Agent',
         to: 'Okta (IdP)',
         description: 'Token-exchange: subject_token_type = refresh_token, requested_token_type = id-JAG, audience = the resource authorization server.',
@@ -312,14 +312,14 @@ export const ARCHITECTURE = {
     steps: [
       {
         id: 'T1',
-        title: 'Client Credentials',
+        title: 'Service App Token Request',
         from: 'Service App',
         to: 'Service Auth Server',
         description: 'private_key_jwt client_credentials grant. No user, no browser redirect — the service app authenticates purely with its own signing key, and the resulting access token is handed straight to the agent.',
       },
       {
         id: 'T2',
-        title: 'Token Exchange → id-JAG',
+        title: 'ID-JAG Request for Inventory MCP',
         from: 'Agent',
         to: 'Okta (IdP)',
         description: 'subject_token = the service app’s access_token, subject_token_type = access_token, requested_token_type = id-JAG. Authenticated as the agent client — a different registered identity than the service app that obtained T1’s token.',
@@ -368,7 +368,7 @@ export const ARCHITECTURE = {
     steps: [
       {
         id: 'T1',
-        title: 'Client Credentials',
+        title: 'Service App Token Request',
         from: 'Service App',
         to: 'Service Auth Server',
         description: 'private_key_jwt client_credentials grant. No user, no browser redirect — the service app authenticates purely with its own signing key, and the resulting access token is handed straight to the agent.',
@@ -414,7 +414,7 @@ export const ARCHITECTURE = {
     steps: [
       {
         id: 'T1',
-        title: 'Client Credentials',
+        title: 'Service App Token Request',
         from: 'Service App',
         to: 'Service Auth Server',
         description: 'private_key_jwt client_credentials grant. No user, no browser redirect — the service app authenticates purely with its own signing key, and the resulting access token is handed straight to the agent.',
@@ -460,7 +460,7 @@ export const ARCHITECTURE = {
     steps: [
       {
         id: 'T1',
-        title: 'Client Credentials',
+        title: 'Service App Token Request',
         from: 'Service App',
         to: 'Service Auth Server',
         description: 'private_key_jwt client_credentials grant. No user, no browser redirect — the service app authenticates purely with its own signing key, and the resulting access token is handed straight to the agent.',
@@ -474,7 +474,7 @@ export const ARCHITECTURE = {
       },
       {
         id: 'T3',
-        title: 'Get Atlassian Token',
+        title: 'Atlassian Token Request',
         from: 'Agent',
         to: 'Atlassian',
         description: 'client_credentials grant at api.atlassian.com/oauth/token using the vaulted client id/secret, audience = api.atlassian.com and the scope read:jira-work. The client secret is masked in the UI.',
@@ -515,7 +515,7 @@ export const ARCHITECTURE = {
     steps: [
       {
         id: 'T1',
-        title: 'Client Credentials',
+        title: 'Service App Token Request',
         from: 'Service App',
         to: 'Service Auth Server',
         description: 'private_key_jwt client_credentials grant. No user, no browser redirect — the service app authenticates purely with its own signing key, and the resulting access token is handed straight to the agent.',
@@ -646,7 +646,7 @@ export const ARCHITECTURE = {
     steps: [
       {
         id: 'T1',
-        title: 'Client Credentials',
+        title: 'Service App Token Request',
         from: 'A2A Service App',
         to: 'Service Auth Server',
         description: 'private_key_jwt client_credentials grant — no user, no login redirect. The resulting access token is handed straight to Agent 1 to use as the subject of T2.',
@@ -737,7 +737,7 @@ export const ARCHITECTURE = {
       },
       {
         id: 'T2',
-        title: 'Resource Token Exchange (STS)',
+        title: 'GitHub Token Request (STS)',
         from: 'Agent',
         to: 'Okta Org Server',
         description: 'subject_token = id_token, requested_token_type = oauth-sts, resource = the GitHub connection. Returns HTTP 400 interaction_required + an interaction_uri the first time; the agent shows that link, the user consents in the browser, and the agent retries the same request.',
@@ -799,7 +799,7 @@ export const ARCHITECTURE = {
       },
       {
         id: 'T2',
-        title: 'Resource Token Exchange (STS)',
+        title: 'Atlassian Token Request (STS)',
         from: 'Agent',
         to: 'Okta Org Server',
         description: 'subject_token = id_token, requested_token_type = oauth-sts, resource = the Atlassian connection. Returns HTTP 400 interaction_required + an interaction_uri the first time; the user consents in the browser and the agent retries the same request.',
@@ -901,7 +901,7 @@ export const ARCHITECTURE = {
     steps: [
       { id: 'T0', title: 'Authorization Request (Web App)', from: 'User (browser)', to: 'Okta (login AS)', description: 'The web app’s /authorize redirect (code + PKCE) — identical to the Login as Web App flow.' },
       { id: 'T1', title: 'Web App Login', from: 'Web App', to: 'Okta (login AS)', description: 'The web app redeems the code at /token and keeps the access_token server-side. This access token is the subject of the id-JAG exchange.' },
-      { id: 'T2', title: 'Token Exchange → ID-JAG', from: 'Agent', to: 'Okta (Org AS)', description: 'RFC 8693 at the org authorization server token endpoint: subject_token = the web app access_token, requested_token_type = id-jag, audience = the gateway authorization server issuer, scope = the gateway scope, private_key_jwt as the agent.' },
+      { id: 'T2', title: 'ID-JAG Request for Agent Gateway', from: 'Agent', to: 'Okta (Org AS)', description: 'RFC 8693 at the org authorization server token endpoint: subject_token = the web app access_token, requested_token_type = id-jag, audience = the gateway authorization server issuer, scope = the gateway scope, private_key_jwt as the agent.' },
       { id: 'T3', title: 'Access Token Request (Gateway AS)', from: 'Agent', to: 'Okta (Gateway AS)', description: 'RFC 7523 jwt-bearer grant with the id-JAG at the gateway authorization server token endpoint, private_key_jwt as the agent. Returns the gateway access token (with an act claim for the agent).' },
       { id: 'T4', title: 'Gateway tools/list', from: 'Agent', to: 'Okta Agent Gateway', description: 'MCP tools/list on the gateway MCP endpoint with the gateway access token as the Bearer (after MCP initialize). Returns the tools the gateway exposes for this user.' },
     ],
@@ -955,7 +955,7 @@ export const ARCHITECTURE = {
       },
       {
         id: 'T2',
-        title: 'Token Exchange → ID-JAG',
+        title: 'ID-JAG Request for Atlassian',
         from: 'Agent',
         to: 'Okta Org Server',
         description: 'grant_type = token-exchange, subject_token = id_token, requested_token_type = id-jag, audience = the Atlassian issuer, scope = Atlassian scopes, private_key_jwt. Must go to the ORG authorization server. The agent checks the id-JAG’s aud, client_id and aud_tenant (the Atlassian site) and flags mismatches on the card.',
@@ -1020,9 +1020,9 @@ export const ARCHITECTURE = {
     steps: [
       { id: 'T0', title: 'Authorization Request', from: 'User (browser)', to: 'Okta (IdP)', description: 'The agent redirects the browser to /authorize with response_type=code and PKCE (S256), identical to the plain Cross-App Access flow’s T0.' },
       { id: 'T1', title: 'User Login', from: 'Agent', to: 'Okta (IdP)', description: 'The agent redeems the code at /token with a private_key_jwt assertion; the user’s id_token stays in the agent’s server-side session.' },
-      { id: 'T2', title: 'Token Exchange → ID-JAG', from: 'Agent', to: 'Okta Org Server', description: 'RFC 8693: subject_token = id_token, requested_token_type = id-jag, audience = the Google-dedicated Custom AS issuer, scope = e.g. gcp.bigquery.read, private_key_jwt. Okta checks the agent, linked app, resource connection and allowed scopes. The id-JAG lives about 5 minutes and is single use.' },
+      { id: 'T2', title: 'ID-JAG Request for Google Cloud', from: 'Agent', to: 'Okta Org Server', description: 'RFC 8693: subject_token = id_token, requested_token_type = id-jag, audience = the Google-dedicated Custom AS issuer, scope = e.g. gcp.bigquery.read, private_key_jwt. Okta checks the agent, linked app, resource connection and allowed scopes. The id-JAG lives about 5 minutes and is single use.' },
       { id: 'T3', title: 'Access Token Request (Custom AS)', from: 'Agent', to: 'Okta Custom AS', description: 'RFC 7523 jwt-bearer with assertion = id-JAG, authenticated as the agent. The Custom AS access policy (agent, user groups, scopes) applies. The token’s aud = the Google WIF provider resource name. The card checks aud, iss, sub (≤127 chars), act and lifetime against what Google will require.' },
-      { id: 'T4', title: 'Google STS Token Exchange', from: 'Agent', to: 'Google STS', description: 'POST sts.googleapis.com/v1/token: grant_type = token-exchange, subject_token = the Okta access token, subject_token_type = jwt, audience = the WIF provider, scope = cloud-platform. No client credentials. Google validates issuer/JWKS, audience and expiry, maps google.subject = sub and attribute.agent = act.sub, evaluates the attribute condition, and returns a federated token (at most 1 hour).' },
+      { id: 'T4', title: 'Federated Token Request (Google STS)', from: 'Agent', to: 'Google STS', description: 'POST sts.googleapis.com/v1/token: grant_type = token-exchange, subject_token = the Okta access token, subject_token_type = jwt, audience = the WIF provider, scope = cloud-platform. No client credentials. Google validates issuer/JWKS, audience and expiry, maps google.subject = sub and attribute.agent = act.sub, evaluates the attribute condition, and returns a federated token (at most 1 hour).' },
       { id: 'T5', title: 'BigQuery · jobs.query', from: 'Agent', to: 'BigQuery API', description: 'Bearer federated token. IAM checks roles/bigquery.jobUser (project) and dataViewer (dataset) on the federated principal; row- and column-level policies apply to the same principal. The default query returns SESSION_USER(), the principal Google saw. Cloud Audit Logs record it.' },
       { id: 'T5–T7', title: 'Workspace · Drive (variant)', from: 'Agent', to: 'IAM Credentials → Google OAuth → Drive', description: 'Drive does not accept federated tokens. With domain-wide delegation, the federated principal has a service account signJwt an assertion with sub = the signed-in user’s email (T5), redeems it at oauth2.googleapis.com (T6) for a token AS that user, then lists Drive files (T7). In shared mode, generateAccessToken returns a token for the service account itself, which sees only files shared with it. Weaker isolation than BigQuery; needs its own security review.' },
     ],
@@ -1132,7 +1132,7 @@ function authPatternArchitecture(pattern) {
       },
       {
         id: 'T2',
-        title: 'Token Exchange → id-JAG',
+        title: 'ID-JAG Request for Inventory MCP',
         from: 'Agent',
         to: 'Okta (IdP)',
         description: `RFC 8693 token-exchange: subject_token = the id_token from T1, requested_token_type = id-JAG. Same client authentication: ${a.wire}.`,

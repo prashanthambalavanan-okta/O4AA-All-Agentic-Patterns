@@ -346,6 +346,7 @@ async function runStsAtlassianFlow(idToken, steps, action) {
   }
 
   const t2 = await requestResourceToken(idToken, {
+    title: 'Atlassian Token Request (STS)',
     resource: config.stsAtlassian.resource,
     scope: config.stsAtlassian.scopes,
   });

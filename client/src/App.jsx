@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { getMe, logout, login, a2aLogin, webappLogin, authpLogin } from './api.js';
 import { FLOWS } from './flows.js';
-import { buildHash, parseHash, navForFlow, flowTitle, classify, IDENTITIES, TARGETS, ROOTS } from './taxonomy.js';
+import { buildHash, parseHash, navForFlow, flowTitle, IDENTITIES, TARGETS, ROOTS, isMapRoot } from './taxonomy.js';
+import { MAP_ROOTS, getNode, MECHS } from './patternMap.js';
 import { isForceLogin, supportsForceLogin, startFlowLogin } from './forceLogin.js';
 import Login from './components/Login.jsx';
 import OktaMark from './components/OktaMark.jsx';
 import PatternExplorer from './components/PatternExplorer.jsx';
+import PatternMap from './components/PatternMap.jsx';
+import PatternPage from './components/PatternPage.jsx';
 import Breadcrumbs from './components/Breadcrumbs.jsx';
 import Chat from './components/Chat.jsx';
 import SamlSetup from './components/SamlSetup.jsx';
@@ -132,17 +135,32 @@ export default function App() {
     ? state.webappUser || state.user
     : state.user;
 
-  // Header title follows the selected tab (or the open flow's tab): Authorization vs Authentication.
-  const activeRoot = (flow && classify(flow.id)?.root) || nav.root;
-  const headerTitle = state.authenticated ? ROOTS.find((r) => r.id === activeRoot)?.label || ROOTS[0].label : ROOTS[0].label;
+  // Header title follows the selected tab.
+  const rootDef = ROOTS.find((r) => r.id === nav.root) || ROOTS[0];
+  const headerTitle = state.authenticated ? rootDef.title : 'Agent Authorization Patterns';
+  const hidden = state.hiddenFlows || [];
+  const openNode = (node) => changeNav({ root: nav.root, identity: null, target: null, flow: null, mech: '', node });
+  const nodeTitle = (n) => (n.kind === 'band' && n.via === 'agent' ? 'Agent (direct)' : n.kind === 'mech' ? MECHS[n.mech].name : n.name);
+  const switchRoot = (root) =>
+    root !== nav.root && changeNav(isMapRoot(root)
+      ? { root, identity: null, target: null, flow: null, mech: '', node: null }
+      : { root, identity: null, target: null, flow: null, mech: '' });
 
   // Breadcrumbs mirror the explorer selection; with a flow open the flow is the last crumb
   // and every earlier crumb returns to the explorer at that level.
   function crumbParts() {
     const go = (next) => () => { setFlowId(null); changeNav({ mech: nav.mech || '', ...next }); };
-    const rootLabel = ROOTS.find((r) => r.id === nav.root).label;
-    const parts = [{ label: 'All patterns', onClick: go({ root: 'use-case', identity: null, target: null, flow: null }) }];
-    if (nav.root === 'auth') parts.push({ label: rootLabel, onClick: go({ root: 'auth', identity: null, target: null, flow: null }) });
+    const parts = [{ label: rootDef.label, onClick: go(isMapRoot(nav.root) ? { root: nav.root, node: null } : { root: nav.root, identity: null, target: null, flow: null }) }];
+    const node = isMapRoot(nav.root) && getNode(nav.node);
+    if (node) {
+      // The node's ancestors that are boxes of their own (Agent 2, Gateway, MCP, mechanism…).
+      for (const pid of node.parents) {
+        const p = getNode(pid);
+        if (p.kind === 'band' && p.via === 'agent') continue;
+        parts.push({ label: nodeTitle(p), onClick: go({ root: nav.root, node: pid }) });
+      }
+      parts.push({ label: nodeTitle(node), onClick: go({ root: nav.root, node: node.id }) });
+    }
     if (nav.identity) parts.push({ label: IDENTITIES[nav.identity].name, onClick: go({ root: 'use-case', identity: nav.identity, target: null, flow: null }) });
     if (nav.target) parts.push({ label: TARGETS[nav.target].name, onClick: go({ root: 'use-case', identity: nav.identity, target: nav.target, flow: null }) });
     if (flow) parts.push({ label: flowTitle(flow), onClick: undefined });
@@ -173,14 +191,34 @@ export default function App() {
       {!state.authenticated && <Login notice={state.notice} />}
       {state.authenticated && <Breadcrumbs parts={crumbParts()} />}
       {state.authenticated && !flow && (
-        <PatternExplorer
-          nav={nav}
-          onNav={changeNav}
-          onOpen={selectFlow}
-          onTester={state.testerEnabled ? openTester : null}
-          authp={state.authp}
-          hiddenFlows={state.hiddenFlows || []}
-        />
+        <div className="explorer">
+          <div className="root-tabs" role="tablist" aria-label="Pattern views">
+            {ROOTS.map((r) => (
+              <button key={r.id} type="button" role="tab" aria-selected={nav.root === r.id}
+                className={`root-tab ${nav.root === r.id ? 'active' : ''} ${r.id === 'nhi-map' ? 'nhi' : ''}`}
+                onClick={() => switchRoot(r.id)}>
+                {r.label}
+              </button>
+            ))}
+          </div>
+          {isMapRoot(nav.root) ? (
+            nav.node ? (
+              <PatternPage key={nav.node} id={nav.node} onNav={openNode} onOpen={selectFlow}
+                onTester={state.testerEnabled ? openTester : null} hiddenFlows={hidden} />
+            ) : (
+              <PatternMap identity={MAP_ROOTS[nav.root]} onOpen={openNode} hiddenFlows={hidden} />
+            )
+          ) : (
+            <PatternExplorer
+              nav={nav}
+              onNav={changeNav}
+              onOpen={selectFlow}
+              onTester={state.testerEnabled ? openTester : null}
+              authp={state.authp}
+              hiddenFlows={hidden}
+            />
+          )}
+        </div>
       )}
       {state.authenticated && flow && isSaml && !state.samlAuthenticated && initialTab !== 'tester' && (
         <SamlSetup flow={flow} onReady={refresh} />

@@ -60,7 +60,7 @@ export async function exchangeSamlForRefreshToken(samlAssertion, ov = {}) {
   };
 
   const { captured, responseBody, ok } = await captureFormPost(
-    { id: 'T2', title: 'SAML → Refresh Token', badge: 'Refresh Token', from: 'Agent', to: 'IdP' },
+    { id: 'T2', title: 'Refresh Token Request (SAML assertion)', badge: 'Refresh Token', from: 'Agent', to: 'IdP' },
     tokenUrl,
     {},
     bodyParams
@@ -106,7 +106,7 @@ export async function exchangeRefreshForIdJag(refreshToken, ov = {}) {
   if (resource) bodyParams.resource = resource;
 
   const { captured, responseBody, ok } = await captureFormPost(
-    { id: 'T3', title: 'Token Exchange', badge: 'ID-JAG', from: 'Agent', to: 'IdP', tokenField: 'access_token' },
+    { id: 'T3', title: 'ID-JAG Request for Inventory MCP', badge: 'ID-JAG', from: 'Agent', to: 'IdP', tokenField: 'access_token' },
     tokenUrl,
     {},
     bodyParams

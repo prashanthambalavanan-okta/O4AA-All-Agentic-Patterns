@@ -107,7 +107,7 @@ function subject({ id = 'T1', sessionLabel, tokenType, fromSession, login }) {
   };
 }
 
-function clientCredentials({ id = 'T1', title = 'Client Credentials', from = 'Service App', to = 'Okta', tokenUrl, auth, scope, audience, resource }) {
+function clientCredentials({ id = 'T1', title = 'Service App Token Request', from = 'Service App', to = 'Okta', tokenUrl, auth, scope, audience, resource }) {
   return {
     id,
     kind: 'client_credentials',
@@ -342,7 +342,7 @@ const xaaChain = (subjectStep, { subjectBind = ['T1.token'], subjectTypeBind = [
   subjectStep,
   tokenExchange({
     id: 'T2',
-    title: 'Token Exchange → id-JAG',
+    title: 'ID-JAG Request for Inventory MCP',
     tokenUrl: config.agent.tokenUrl,
     auth: agentAuth(),
     subjectBind,
@@ -454,10 +454,10 @@ const jiraBoardHttp = (id, tokenBind) => {
   });
 };
 
-const stsT2 = (resource, scope) =>
+const stsT2 = (resource, scope, title) =>
   tokenExchange({
     id: 'T2',
-    title: 'Resource Token Exchange (STS)',
+    title,
     badge: 'STS',
     to: 'Okta Org Server',
     tokenUrl: config.sts.tokenUrl,
@@ -489,7 +489,7 @@ async function authPatternSteps(pattern) {
     SUBJECTS.authp(pattern, agent, kid),
     tokenExchange({
       id: 'T2',
-      title: 'Token Exchange → id-JAG',
+      title: 'ID-JAG Request for Inventory MCP',
       tokenUrl: ap.t2TokenUrl,
       auth: auth(),
       subjectBind: ['T1.token'],
@@ -519,7 +519,7 @@ export async function flowSteps(flow) {
         SUBJECTS.saml(),
         tokenExchange({
           id: 'T2',
-          title: 'SAML → Refresh Token',
+          title: 'Refresh Token Request (SAML assertion)',
           badge: 'Refresh Token',
           tokenUrl: config.saml.tokenUrl,
           auth: auth(),
@@ -532,7 +532,7 @@ export async function flowSteps(flow) {
         }),
         tokenExchange({
           id: 'T3',
-          title: 'Refresh Token → id-JAG',
+          title: 'ID-JAG Request for Inventory MCP',
           tokenUrl: config.saml.tokenUrl,
           auth: auth(),
           subjectBind: ['T2.refresh_or_access'],
@@ -593,7 +593,7 @@ export async function flowSteps(flow) {
         {
           id: 'T3',
           kind: 'atlassian_cc',
-          title: 'Get Atlassian Token',
+          title: 'Atlassian Token Request',
           badge: 'Atlassian',
           from: 'Agent',
           to: 'Atlassian',
@@ -628,7 +628,7 @@ export async function flowSteps(flow) {
         serviceT1(svc),
         tokenExchange({
           id: 'T2',
-          title: 'Token Exchange → id-JAG',
+          title: 'ID-JAG Request for Inventory MCP',
           tokenUrl: svc.tokenUrl,
           auth: agentAuth(),
           subjectBind: ['T1.access_token'],
@@ -650,7 +650,7 @@ export async function flowSteps(flow) {
       const repoUrl = `${gh.apiBaseUrl}/repos/${gh.owner || '<owner>'}/${gh.repo || '<repo>'}/pulls`;
       return [
         SUBJECTS.default(),
-        stsT2(config.sts.resource, config.sts.scopes),
+        stsT2(config.sts.resource, config.sts.scopes, 'GitHub Token Request (STS)'),
         http({
           id: 'T3',
           title: 'GitHub API',
@@ -673,7 +673,7 @@ export async function flowSteps(flow) {
     case 'sts-atlassian':
       return [
         SUBJECTS.default(),
-        stsT2(config.stsAtlassian.resource, config.stsAtlassian.scopes),
+        stsT2(config.stsAtlassian.resource, config.stsAtlassian.scopes, 'Atlassian Token Request (STS)'),
         atlassianMcp({ id: 'T3', cfg: config.stsAtlassian, tokenBind: ['T2.access_token'], envPrefix: 'ATLASSIAN_STS' }),
       ];
     case 'xaa-atlassian': {
@@ -683,7 +683,7 @@ export async function flowSteps(flow) {
         SUBJECTS.default(),
         tokenExchange({
           id: 'T2',
-          title: 'Token Exchange → id-JAG (for Atlassian)',
+          title: 'ID-JAG Request for Atlassian',
           tokenUrl: x.idJagTokenUrl,
           auth: agentAuth(),
           subjectBind: ['T1.token'],
@@ -719,7 +719,7 @@ export async function flowSteps(flow) {
         SUBJECTS.default(),
         tokenExchange({
           id: 'T2',
-          title: 'Token Exchange → ID-JAG (for the Google Custom AS)',
+          title: 'ID-JAG Request for Google Cloud',
           to: 'Okta Org Server',
           tokenUrl: g.idJagTokenUrl,
           auth: agentAuth(),
@@ -740,7 +740,7 @@ export async function flowSteps(flow) {
         }),
         tokenExchange({
           id: 'T4',
-          title: 'Google STS Token Exchange → Federated Token',
+          title: 'Federated Token Request (Google STS)',
           badge: 'Google Token',
           to: 'Google STS',
           tokenUrl: g.stsUrl,
