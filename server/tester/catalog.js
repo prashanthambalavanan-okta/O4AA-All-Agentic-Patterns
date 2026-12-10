@@ -375,7 +375,7 @@ const a2aChain = (t1, subjectTokenType) => {
     t1,
     tokenExchange({
       id: 'T2',
-      title: 'id-JAG → Finance Agent',
+      title: 'ID-JAG Request for Agent 2',
       from: 'Agent 1 (Inventory)',
       to: 'Org Auth Server',
       tokenUrl: a.orgTokenUrl,
@@ -387,10 +387,10 @@ const a2aChain = (t1, subjectTokenType) => {
       scope: inv.idJagScopes,
       resource: fin.resource,
     }),
-    jwtBearer({ id: 'T3', title: 'Inventory Agent → Finance Agent token', from: 'Agent 1 (Inventory)', to: 'Finance Agent Auth Server', tokenUrl: fin.tokenUrl, auth: invAuth(), bind: ['T2.access_token'] }),
+    jwtBearer({ id: 'T3', title: 'Access Token Request', from: 'Agent 1 (Inventory)', to: 'Finance Agent Auth Server', tokenUrl: fin.tokenUrl, auth: invAuth(), bind: ['T2.access_token'] }),
     tokenExchange({
       id: 'T4',
-      title: 'id-JAG → Finance MCP',
+      title: 'ID-JAG Request for Finance MCP',
       from: 'Agent 2 (Finance)',
       to: 'Org Auth Server',
       tokenUrl: a.orgTokenUrl,
@@ -401,7 +401,7 @@ const a2aChain = (t1, subjectTokenType) => {
       scope: fin.idJagScopes,
       resource: a.financeMcp.resource,
     }),
-    jwtBearer({ id: 'T5', title: 'Finance Access Token', from: 'Agent 2 (Finance)', to: 'Finance MCP Auth Server', tokenUrl: a.financeMcp.tokenUrl, auth: finAuth(), bind: ['T4.access_token'] }),
+    jwtBearer({ id: 'T5', title: 'Access Token Request', from: 'Agent 2 (Finance)', to: 'Finance MCP Auth Server', tokenUrl: a.financeMcp.tokenUrl, auth: finAuth(), bind: ['T4.access_token'] }),
     mcp({
       id: 'T6',
       from: 'Finance Agent',

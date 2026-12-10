@@ -568,35 +568,35 @@ export const ARCHITECTURE = {
       },
       {
         id: 'T1',
-        title: 'User Login (A2A)',
+        title: 'User Login',
         from: 'Agent 1 (Inventory)',
         to: 'Org Auth Server',
         description: 'The A2A flow’s own OIDC client — a separate app registration from the main agent login, authenticated with a client secret. Agent 1 redeems the T0 code at /a2a/callback; the user’s access_token is stored in Agent 1’s session.',
       },
       {
         id: 'T2',
-        title: 'id-JAG → Agent 2',
+        title: 'ID-JAG Request for Agent 2',
         from: 'Agent 1 (Inventory)',
         to: 'Org Auth Server',
         description: 'subject_token = the user’s A2A access_token from T1, requested_token_type = id-JAG, audience = Agent 2’s auth server. Signed as Agent 1.',
       },
       {
         id: 'T3',
-        title: 'Agent 1 → Agent 2 Token',
+        title: 'Access Token Request',
         from: 'Agent 1 (Inventory)',
         to: 'Agent 2 Auth Server',
         description: 'JWT-Bearer grant redeeming the id-JAG from T2, authenticated as Agent 1’s own client_id. Agent 1 then hands this token to Agent 2 as its delegated credential.',
       },
       {
         id: 'T4',
-        title: 'id-JAG → Finance MCP',
+        title: 'ID-JAG Request for Finance MCP',
         from: 'Agent 2 (Finance)',
         to: 'Org Auth Server',
         description: 'subject_token = the Agent1→Agent2 token from T3, requested_token_type = id-JAG, audience = the Finance MCP. Signed as Agent 2 this time.',
       },
       {
         id: 'T5',
-        title: 'Finance Access Token',
+        title: 'Access Token Request',
         from: 'Agent 2 (Finance)',
         to: 'Finance MCP Auth Server',
         description: 'JWT-Bearer grant redeeming the id-JAG from T4, authenticated as Agent 2’s own client_id.',
@@ -642,7 +642,7 @@ export const ARCHITECTURE = {
 
   'nhi-a2a': {
     summary:
-      'The exact same six-hop chain as "HI - A2A" — same two agents, same Org authorization server, same Finance MCP — except T1 is a service app authenticating with client_credentials instead of a human logging in. A scheduled run replaces the browser: the service app gets its own access token and hands it to Agent 1, and from there the id-JAG chain is byte-for-byte the same shape. Nothing downstream of T1 knows or cares whether the subject token originated from a person or a service identity; that’s the point of the comparison.',
+      'The exact same six-hop chain as "HI - A2A - 1P MCP (XAA)" — same two agents, same Org authorization server, same Finance MCP — except T1 is a service app authenticating with client_credentials instead of a human logging in. A scheduled run replaces the browser: the service app gets its own access token and hands it to Agent 1, and from there the id-JAG chain is byte-for-byte the same shape. Nothing downstream of T1 knows or cares whether the subject token originated from a person or a service identity; that’s the point of the comparison.',
     steps: [
       {
         id: 'T1',
@@ -653,28 +653,28 @@ export const ARCHITECTURE = {
       },
       {
         id: 'T2',
-        title: 'id-JAG → Agent 2',
+        title: 'ID-JAG Request for Agent 2',
         from: 'Agent 1 (Inventory)',
         to: 'Org Auth Server',
         description: 'subject_token = the service app’s access_token from T1, requested_token_type = id-JAG, audience = Agent 2’s auth server.',
       },
       {
         id: 'T3',
-        title: 'Agent 1 → Agent 2 Token',
+        title: 'Access Token Request',
         from: 'Agent 1 (Inventory)',
         to: 'Agent 2 Auth Server',
-        description: 'JWT-Bearer grant redeeming the id-JAG from T2 — identical to the HI - A2A flow’s T3. Agent 1 hands the resulting token to Agent 2.',
+        description: 'JWT-Bearer grant redeeming the id-JAG from T2 — identical to the HI - A2A - 1P MCP (XAA) flow’s T3. Agent 1 hands the resulting token to Agent 2.',
       },
       {
         id: 'T4',
-        title: 'id-JAG → Finance MCP',
+        title: 'ID-JAG Request for Finance MCP',
         from: 'Agent 2 (Finance)',
         to: 'Org Auth Server',
         description: 'subject_token = the Agent1→Agent2 token from T3, requested_token_type = id-JAG, audience = the Finance MCP.',
       },
       {
         id: 'T5',
-        title: 'Finance Access Token',
+        title: 'Access Token Request',
         from: 'Agent 2 (Finance)',
         to: 'Finance MCP Auth Server',
         description: 'JWT-Bearer grant redeeming the id-JAG from T4.',

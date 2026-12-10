@@ -50,7 +50,7 @@ export async function requestIdJagForInventory(subjectToken, subjectTokenType, o
   if (resource) bodyParams.resource = resource;
 
   const { captured, responseBody, ok } = await captureFormPost(
-    { id: 'T2', title: 'id-JAG → Agent 2', badge: 'ID-JAG', from: 'Agent 1 (Inventory)', to: 'Org Auth Server', tokenField: 'access_token' },
+    { id: 'T2', title: 'ID-JAG Request for Agent 2', badge: 'ID-JAG', from: 'Agent 1 (Inventory)', to: 'Org Auth Server', tokenField: 'access_token' },
     tokenUrl,
     {},
     bodyParams
@@ -83,7 +83,7 @@ export async function exchangeForInventoryToken(idJag, ov = {}) {
   };
 
   const { captured, responseBody, ok } = await captureFormPost(
-    { id: 'T3', title: 'Agent 1 → Agent 2 Token', badge: 'Access Token', from: 'Agent 1 (Inventory)', to: 'Agent 2 Auth Server', tokenField: 'access_token' },
+    { id: 'T3', title: 'Access Token Request', badge: 'Access Token', from: 'Agent 1 (Inventory)', to: 'Agent 2 Auth Server', tokenField: 'access_token' },
     tokenUrl,
     {},
     bodyParams
@@ -125,7 +125,7 @@ export async function requestIdJagForFinance(agent1ToAgent2Token, ov = {}) {
   if (resource) bodyParams.resource = resource;
 
   const { captured, responseBody, ok } = await captureFormPost(
-    { id: 'T4', title: 'id-JAG → Finance MCP', badge: 'ID-JAG', from: 'Agent 2 (Finance)', to: 'Org Auth Server', tokenField: 'access_token' },
+    { id: 'T4', title: 'ID-JAG Request for Finance MCP', badge: 'ID-JAG', from: 'Agent 2 (Finance)', to: 'Org Auth Server', tokenField: 'access_token' },
     tokenUrl,
     {},
     bodyParams
@@ -158,7 +158,7 @@ export async function exchangeForFinanceToken(idJag, ov = {}) {
   };
 
   const { captured, responseBody, ok } = await captureFormPost(
-    { id: 'T5', title: 'Finance Access Token', badge: 'Access Token', from: 'Agent 2 (Finance)', to: 'Finance MCP Auth Server', tokenField: 'access_token' },
+    { id: 'T5', title: 'Access Token Request', badge: 'Access Token', from: 'Agent 2 (Finance)', to: 'Finance MCP Auth Server', tokenField: 'access_token' },
     tokenUrl,
     {},
     bodyParams

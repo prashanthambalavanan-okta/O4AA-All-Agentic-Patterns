@@ -169,7 +169,7 @@ export const FLOWS = {
   },
   'hi-a2a': {
     id: 'hi-a2a',
-    name: 'HI - A2A',
+    name: 'HI - A2A - 1P MCP (XAA)',
     tagline: 'User → Inventory Agent → Finance Agent → Finance MCP',
     description:
       'Agent-to-agent on the user’s behalf: id-JAGs are minted at the Org auth server. The Inventory Agent gets its token, then requests an id-JAG for the Finance Agent, which gets its own access token and calls the finance MCP.',
@@ -182,7 +182,7 @@ export const FLOWS = {
   },
   'nhi-a2a': {
     id: 'nhi-a2a',
-    name: 'NHI - A2A - Okta Protected Resource',
+    name: 'NHI - A2A - 1P MCP (XAA)',
     tagline: 'service app → Inventory Agent → Finance Agent → Finance MCP',
     description:
       'Agent-to-agent with a non-human identity: a service app gets a token via client_credentials, then runs the same Inventory Agent → (Org id-JAG) → Finance Agent chain to call the finance MCP.',
@@ -197,7 +197,7 @@ export const FLOWS = {
       badge: 'NHI · NO HUMAN LOGIN',
       title: 'Scheduled Agent-to-Agent',
       blurb:
-        'The same NHI - A2A - Okta Protected Resource chain as the chat demo, kicked off by a scheduler instead of a question. This page and its endpoint are unauthenticated — the only identity on the wire is the service app’s, via client_credentials + private_key_jwt.',
+        'The same NHI - A2A - 1P MCP (XAA) chain as the chat demo, kicked off by a scheduler instead of a question. This page and its endpoint are unauthenticated — the only identity on the wire is the service app’s, via client_credentials + private_key_jwt.',
       toolLabel: 'Finance tool',
       tools: [
         { value: 'get_customer_arr', label: 'Customer ARR' },
