@@ -189,7 +189,16 @@ export default function App() {
       </header>
 
       {!state.authenticated && <Login notice={state.notice} />}
-      {state.authenticated && <Breadcrumbs parts={crumbParts()} />}
+      {state.authenticated && (() => {
+        // The tab bar already names the current tab, so a single crumb would only repeat it.
+        const parts = crumbParts();
+        if (parts.length < 2) return null;
+        const home = {
+          label: isMapRoot(nav.root) ? `Back to the ${rootDef.label.split(' · ')[0]} map` : `Back to ${rootDef.label}`,
+          onClick: parts[0].onClick || (() => { setFlowId(null); changeNav(isMapRoot(nav.root) ? { root: nav.root, node: null, mech: '' } : { root: nav.root, identity: null, target: null, flow: null, mech: nav.mech || '' }); }),
+        };
+        return <Breadcrumbs parts={parts} home={home} />;
+      })()}
       {state.authenticated && !flow && (
         <div className="explorer">
           <div className="root-tabs" role="tablist" aria-label="Pattern views">
@@ -220,6 +229,18 @@ export default function App() {
           )}
         </div>
       )}
+      {state.authenticated && flow && (() => {
+        const back = isMapRoot(nav.root)
+          ? (nav.node ? nodeTitle(getNode(nav.node)) : rootDef.label)
+          : rootDef.label;
+        return (
+          <div className="flow-back">
+            <button type="button" className="flow-back-btn" onClick={() => setFlowId(null)}>
+              <span aria-hidden="true">←</span> Back to {back}
+            </button>
+          </div>
+        );
+      })()}
       {state.authenticated && flow && isSaml && !state.samlAuthenticated && initialTab !== 'tester' && (
         <SamlSetup flow={flow} onReady={refresh} />
       )}

@@ -1,9 +1,12 @@
-import React, { useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   IDENTITIES, TARGETS, identitiesWithFlows, identityCount, targetsFor, countFor,
   flowsFor, authFlows, flowTitle, flowSub, MECHANISMS, mechCount, mechanismOf, normalizeNav,
 } from '../taxonomy.js';
 import FlowDetail, { FlowFlag } from './FlowDetail.jsx';
+import FlowBlocks from './FlowBlocks.jsx';
+
+const VIEW_KEY = 'o4aa.findView';
 
 function Item({ big, selected, color, onSelect, title, count, sub, children }) {
   return (
@@ -56,6 +59,8 @@ const colorOf = (identity) => (identity === 'NHI' ? 'var(--nhi)' : 'var(--hi)');
  */
 export default function PatternExplorer({ nav, onNav, onOpen, onTester, authp = {}, hiddenFlows = [] }) {
   const stripRef = useRef(null);
+  const [view, setView] = useState(() => sessionStorage.getItem(VIEW_KEY) || 'tree');
+  const chooseView = (v) => { sessionStorage.setItem(VIEW_KEY, v); setView(v); };
   const prevCount = useRef(0);
   const kbd = useRef(false);
 
@@ -185,8 +190,21 @@ export default function PatternExplorer({ nav, onNav, onOpen, onTester, authp = 
             </button>
           ))}
           {m && <span className="filters-note">{MECHANISMS[m].name}</span>}
+          <div className="view-toggle" role="group" aria-label="View">
+            {[['tree', 'Tree view'], ['blocks', 'Block view']].map(([k, label]) => (
+              <button key={k} type="button" className={view === k ? 'on' : ''} aria-pressed={view === k} onClick={() => chooseView(k)}>
+                {k === 'tree'
+                  ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="16" rx="1"/><rect x="17" y="4" width="4" height="16" rx="1"/></svg>
+                  : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>}
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       )}
+      {!isAuth && view === 'blocks' ? (
+        <FlowBlocks mech={m} onOpen={onOpen} onTester={onTester} hiddenFlows={hiddenFlows} />
+      ) : (
       <div className="strip" ref={stripRef} onKeyDown={onKeyDown}>
         {panes}
         {msg && (
@@ -198,6 +216,7 @@ export default function PatternExplorer({ nav, onNav, onOpen, onTester, authp = 
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

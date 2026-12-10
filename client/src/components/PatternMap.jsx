@@ -168,7 +168,7 @@ function Legend({ identity }) {
   return (
     <div className="pm-legend">
       {keys.map((k) => <span key={k}><i className={`pm-sw st-${k}`} />{text[k]}</span>)}
-      <span><i className="pm-sw-ct">2</i>Runnable flows · click any box for details</span>
+      <span><i className="pm-sw-ct">2</i>Number of runnable flows</span>
     </div>
   );
 }
@@ -184,18 +184,15 @@ export default function PatternMap({ identity, onOpen, hiddenFlows = [] }) {
     <div className={`pm pm-${actor}`}>
       <div className="pm-wrap">
       <header className="pm-head">
-        <div className="pm-intro">
-          <h2>{map.title}</h2>
-          <p>{identity === 'NHI'
-            ? 'How an agent acting for a workload, service or other agent – with no user present – reaches MCP servers, APIs and other agents, with Okta in the path.'
-            : 'How an agent acting for a signed-in user reaches MCP servers, APIs and other agents – directly, through a second agent, or through the Okta Agent Gateway.'}</p>
-          {map.note && <div className="pm-note">{map.note}</div>}
-        </div>
+        <p className="pm-lede">{identity === 'NHI'
+          ? 'An agent acting for a workload, service or other agent – no user present – reaching MCP servers, APIs and other agents.'
+          : 'An agent acting for a signed-in user reaching MCP servers, APIs and other agents – directly, via a second agent, or via the Okta Agent Gateway.'}</p>
         <ol className="pm-how" aria-label="How to use this map">
-          <li><b>1</b><span><strong>Follow a path</strong>Read left to right, from who acts to what is reached.</span></li>
-          <li><b>2</b><span><strong>Click any box</strong>See what the pattern is and its status.</span></li>
-          <li><b>3</b><span><strong>Run the flow</strong>A green number means flows you can run live.</span></li>
+          <li><b>1</b>Follow a path left to right</li>
+          <li><b>2</b>Click any box for details</li>
+          <li><b>3</b><span className="pm-how-live">Green</span>boxes have flows you can run live</li>
         </ol>
+        {map.note && <div className="pm-note">{map.note}</div>}
       </header>
       <div className="pm-grid" ref={ref}>
         <div className="pm-l5" style={{ gridColumn: '6 / 9', gridRow: 1 }}><span>L5 · Resources accessed</span></div>
