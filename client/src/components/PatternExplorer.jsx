@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   IDENTITIES, TARGETS, identitiesWithFlows, identityCount, targetsFor, countFor,
-  flowsFor, authFlows, flowTitle, flowSub, MECHANISMS, mechCount, mechanismOf, normalizeNav,
+  flowsFor, authFlows, flowTitle, flowSub, MECHANISMS, FILTERS, mechCount, mechanismOf, normalizeNav,
 } from '../taxonomy.js';
 import FlowDetail, { FlowFlag } from './FlowDetail.jsx';
 import FlowBlocks from './FlowBlocks.jsx';
@@ -183,13 +183,13 @@ export default function PatternExplorer({ nav, onNav, onOpen, onTester, authp = 
       {!isAuth && (
         <div className="filters" role="group" aria-label="Filter by mechanism">
           <span className="filters-label">Mechanism</span>
-          {[['', 'All', 'All flows'], ...Object.entries(MECHANISMS).map(([k, v]) => [k, v.label, v.name])].map(([k, label, name]) => (
+          {[['', 'All', 'All flows'], ...Object.entries(FILTERS).map(([k, v]) => [k, v.label, v.name])].map(([k, label, name]) => (
             <button key={k || 'all'} type="button" className={`fchip ${m === k ? 'on' : ''}`} aria-pressed={m === k} title={name}
               onClick={() => onNav(normalizeNav({ ...nav, mech: k }, hiddenFlows))}>
               {label}<span className="fcount">{mechCount(k, hiddenFlows)}</span>
             </button>
           ))}
-          {m && <span className="filters-note">{MECHANISMS[m].name}</span>}
+          {m && <span className="filters-note">{FILTERS[m]?.name}</span>}
           <div className="view-toggle" role="group" aria-label="View">
             {[['tree', 'Tree view'], ['blocks', 'Block view']].map(([k, label]) => (
               <button key={k} type="button" className={view === k ? 'on' : ''} aria-pressed={view === k} onClick={() => chooseView(k)}>

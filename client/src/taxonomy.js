@@ -84,6 +84,11 @@ export const MECHANISMS = {
   STS: { label: 'STS', name: 'STS broker (Okta-brokered token)' },
   OPA: { label: 'OPA', name: 'Okta Privileged Access (vaulted secret)' },
 };
+// Extra filters that cut across mechanisms (A2A flows still count as XAA).
+export const EXTRA_FILTERS = {
+  A2A: { label: 'A2A', name: 'Agent-to-agent (one agent calls another)', match: (id) => CLASSIFICATION[id]?.[1] === 'agent' },
+};
+export const FILTERS = { ...MECHANISMS, ...EXTRA_FILTERS };
 const MECH_OF = {
   xaa: 'XAA', 'xaa-webapp': 'XAA', 'hi-saml': 'XAA', 'xaa-atlassian': 'XAA', 'xaa-gcp': 'XAA',
   'hi-a2a': 'XAA', 'nhi-a2a': 'XAA', 'client-credentials': 'XAA', 'agent-gateway-xaa': 'XAA',
@@ -102,7 +107,8 @@ export function classify(id) {
   return c ? { root: 'use-case', identity: c[0], target: c[1] } : null;
 }
 
-const visible = (id, hidden, mech) => !hidden.includes(id) && !!FLOWS[id] && (!mech || MECH_OF[id] === mech);
+const matches = (id, mech) => !mech || (EXTRA_FILTERS[mech] ? EXTRA_FILTERS[mech].match(id) : MECH_OF[id] === mech);
+const visible = (id, hidden, mech) => !hidden.includes(id) && !!FLOWS[id] && matches(id, mech);
 
 export function flowsFor(identity, target, hidden = [], mech = '') {
   return CLASSIFIED_IDS.filter(
@@ -149,7 +155,7 @@ export function parseHash(hash) {
   }
   if (root === 'auth') return { root: 'auth', identity: null, target: null, flow: a && isAuthFlow(a) ? a : null, mech: '' };
   const m = new URLSearchParams(query).get('m');
-  const mech = MECHANISMS[m] ? m : '';
+  const mech = FILTERS[m] ? m : '';
   const identity = IDENTITIES[a] ? a : null;
   const target = identity && TARGETS[b] ? b : null;
   const flow = target && FLOWS[c] && classify(c)?.identity === identity && classify(c)?.target === target ? c : null;

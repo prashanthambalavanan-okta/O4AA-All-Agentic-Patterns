@@ -63,3 +63,10 @@ test('flow counts per target match the design diagram', () => {
   assert.deepEqual(['mcp1p', 'mcp3p', 'agent', 'api', 'gateway'].map((t) => n('HI', t)), [3, 3, 1, 2, 2]);
   assert.deepEqual(['mcp1p', 'mcp3p', 'agent', 'api', 'gateway'].map((t) => n('NHI', t)), [1, 0, 1, 4, 0]);
 });
+
+test('A2A filter selects the agent-to-agent flows and survives the URL', () => {
+  assert.deepEqual(T.flowsFor('HI', 'agent', [], 'A2A').map((f) => f.id), ['hi-a2a']);
+  assert.equal(T.flowsFor('HI', 'mcp1p', [], 'A2A').length, 0);
+  assert.equal(T.mechCount('A2A'), 2);
+  assert.equal(T.parseHash('#/use-case?m=A2A').mech, 'A2A');
+});
