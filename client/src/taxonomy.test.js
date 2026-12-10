@@ -61,5 +61,5 @@ test('filtering narrows identities/patterns and normalizeNav drops stale selecti
 test('flow counts per target match the design diagram', () => {
   const n = (i, t) => T.countFor(i, t, ['sts-github']);
   assert.deepEqual(['mcp1p', 'mcp3p', 'agent', 'api', 'gateway'].map((t) => n('HI', t)), [3, 3, 1, 2, 2]);
-  assert.deepEqual(['mcp1p', 'mcp3p', 'agent', 'api', 'gateway'].map((t) => n('NHI', t)), [1, 0, 1, 2, 0]);
+  assert.deepEqual(['mcp1p', 'mcp3p', 'agent', 'api', 'gateway'].map((t) => n('NHI', t)), [1, 0, 1, 4, 0]);
 });

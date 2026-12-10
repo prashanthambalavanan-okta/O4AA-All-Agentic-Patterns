@@ -65,6 +65,8 @@ const CLASSIFICATION = {
   'agent-gateway-xaa': ['HI', 'gateway'],
   'client-credentials': ['NHI', 'mcp1p'],
   'nhi-a2a': ['NHI', 'agent'],
+  'nhi-secrets': ['NHI', 'api'],
+  'nhi-service-account': ['NHI', 'api'],
   'secrets-atlassian': ['NHI', 'api'],
   'secrets-atlassian-token': ['NHI', 'api'],
 };
@@ -81,6 +83,7 @@ const MECH_OF = {
   'hi-a2a': 'XAA', 'nhi-a2a': 'XAA', 'client-credentials': 'XAA', 'agent-gateway-xaa': 'XAA',
   'sts-github': 'STS', 'sts-atlassian': 'STS', 'agent-gateway': 'STS',
   secrets: 'OPA', 'service-account': 'OPA', 'secrets-atlassian': 'OPA', 'secrets-atlassian-token': 'OPA',
+  'nhi-secrets': 'OPA', 'nhi-service-account': 'OPA',
 };
 export const mechanismOf = (id) => MECH_OF[id] || null;
 

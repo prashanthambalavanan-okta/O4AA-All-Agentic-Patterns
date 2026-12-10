@@ -55,7 +55,7 @@ export function layoutDiagram(spec) {
       const y = bow ? (1 - t) ** 2 * y1 + 2 * (1 - t) * t * ctrl.y + t * t * y2 : y1 + dy * t;
       return { ...it, x, y, side, short: horizontal && Math.abs(dx) < 90 };
     });
-    return { key: `${e.from}>${e.to}`, pair: pairKey(e.from, e.to), x1, y1, x2, y2, ctrl, dashed: e.dashed, items };
+    return { key: `${e.from}>${e.to}`, pair: pairKey(e.from, e.to), x1, y1, x2, y2, ctrl, dashed: e.dashed, login: e.login, items };
   });
 
   const maxCol = Math.max(...nodes.map((n) => n.col));

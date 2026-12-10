@@ -16,6 +16,8 @@ export const FLOW_AUTH_CONTEXT = {
   'secrets-atlassian': 'default',
   'secrets-atlassian-token': 'default',
   'service-account': 'default',
+  'nhi-secrets': 'default',
+  'nhi-service-account': 'default',
   'client-credentials': 'default',
   'hi-a2a': 'a2a',
   'nhi-a2a': 'a2a-or-default',
@@ -76,6 +78,8 @@ function subjectTokenFor(flow, session) {
     case 'nhi-a2a':
     case 'secrets-atlassian':
     case 'secrets-atlassian-token':
+    case 'nhi-secrets':
+    case 'nhi-service-account':
       return null;
     default: // xaa, secrets, service-account, sts-github, sts-atlassian, xaa-atlassian, xaa-gcp
       return { kind: 'jwt', value: session.idToken };

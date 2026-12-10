@@ -612,6 +612,23 @@ export const config = {
     resource: process.env.SERVICE_ACCOUNT_RESOURCE,
   },
 
+  // NHI · Secrets / Service Account — T1 service client_credentials (config.service), T2
+  // exchanges the SERVICE token (not a user id_token) at the org token endpoint for the
+  // vaulted secret / service account, T3 calls the MCP with HTTP Basic. The resource
+  // defaults to the HI flow's ORN; set NHI_* to point at a separate OPA entry/policy.
+  nhiSecrets: {
+    tokenUrl: ORG_TOKEN_URL,
+    assertionAudience: ORG_TOKEN_URL,
+    resource: process.env.NHI_SECRETS_RESOURCE || process.env.SECRETS_RESOURCE,
+    subjectTokenType: process.env.NHI_SUBJECT_TOKEN_TYPE || 'urn:ietf:params:oauth:token-type:access_token',
+  },
+  nhiServiceAccount: {
+    tokenUrl: ORG_TOKEN_URL,
+    assertionAudience: ORG_TOKEN_URL,
+    resource: process.env.NHI_SERVICE_ACCOUNT_RESOURCE || process.env.SERVICE_ACCOUNT_RESOURCE,
+    subjectTokenType: process.env.NHI_SUBJECT_TOKEN_TYPE || 'urn:ietf:params:oauth:token-type:access_token',
+  },
+
   // T3 of the Secrets / Service Account flows authenticates to the MCP with HTTP
   // Basic. These are the credentials the MCP validates the presented creds against.
   mcpBasic: {

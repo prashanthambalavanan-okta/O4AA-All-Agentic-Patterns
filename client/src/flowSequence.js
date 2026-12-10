@@ -64,6 +64,17 @@ export function parseSequence(src) {
       rows.push({ step: '', from: m.from, to: m.to, text: /^hand\b/i.test(t) ? 'hands over its token' : t });
     }
   });
+  // A user's sign-in is drawn as User ⇢ the app they sign in to. The browser's /authorize
+  // redirect (T0, User → Okta) is retargeted to whichever app redeems the code next (T1 → the
+  // same Okta): the agent itself, or the web app for "Login as Web App".
+  const labelOf = Object.fromEntries(parts.map((x) => [x.id, x.label]));
+  rows.forEach((r, i) => {
+    if (!r.step || r.from !== user) return;
+    r.login = true;
+    if (kindOf(labelOf[r.to]) !== 'okta') return;
+    const next = rows.slice(i + 1).find((x) => x.step && x.to === r.to);
+    if (next) r.to = next.from;
+  });
   // An un-numbered call from a participant that no numbered step reaches is a trigger (Scheduler).
   const reached = new Set(rows.filter((r) => r.step).flatMap((r) => [r.from, r.to]));
   const kept = rows.filter((r) => r.step || reached.has(r.from));

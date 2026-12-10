@@ -4,28 +4,30 @@
 //   LABELS — optional short labels for a step (or a merged run, keyed by its first step)
 import { flowSequence } from './flowSequence.js';
 
-const XAA_POS = { U: [0, 0], A: [1, 1], IdP: [2, 0], R: [2, 2], M: [3, 1] };
+const XAA_POS = { U: [0, 1], A: [1, 1], IdP: [2, 0], R: [2, 2], M: [3, 1] };
 const SVC_POS = { S: [0, 0], SAuth: [1, 0], A: [1, 1], IdP: [2, 0], Org: [2, 0], R: [2, 2], M: [3, 1], At: [3, 1], J: [3, 1] };
 const A2A_POS = { U: [0, 0], S: [0, 0], Org: [1, 0], A1: [0, 1], A2: [2, 1], FM: [3, 1], A2Auth: [1, 2], FinAuth: [2, 2] };
-const STS_POS = { U: [0, 0], A: [1, 1], IdP: [2, 0], GH: [3, 1], M: [3, 1] };
+const STS_POS = { U: [0, 1], A: [1, 1], IdP: [2, 0], GH: [3, 1], M: [3, 1] };
 
 export const POS = {
   xaa: XAA_POS,
-  'xaa-webapp': XAA_POS,
-  'hi-saml': { U: [0, 1], A: [1, 1], IdP: [2, 0], R: [2, 2], M: [3, 1] },
-  secrets: { U: [0, 0], A: [1, 1], IdP: [2, 0], M: [3, 1] },
-  'service-account': { U: [0, 0], A: [1, 1], IdP: [2, 0], M: [3, 1] },
+  'xaa-webapp': { U: [0, 0], W: [1, 0], IdP: [2, 0], A: [1, 1], R: [2, 2], M: [3, 1] },
+  'hi-saml': XAA_POS,
+  secrets: { U: [0, 1], A: [1, 1], IdP: [2, 0], M: [3, 1] },
+  'service-account': { U: [0, 1], A: [1, 1], IdP: [2, 0], M: [3, 1] },
   'client-credentials': SVC_POS,
   'secrets-atlassian': SVC_POS,
+  'nhi-secrets': SVC_POS,
+  'nhi-service-account': SVC_POS,
   'secrets-atlassian-token': SVC_POS,
   'hi-a2a': A2A_POS,
   'nhi-a2a': A2A_POS,
   'sts-github': STS_POS,
   'sts-atlassian': STS_POS,
   'agent-gateway': { U: [0, 0], A: [1, 1], AS: [2, 0], GW: [3, 1], B: [3, 2] },
-  'agent-gateway-xaa': { U: [0, 0], L: [1, 0], W: [1, 1], O: [2, 0], G: [2, 2], GW: [3, 1] },
-  'xaa-atlassian': { U: [0, 0], A: [1, 1], IdP: [2, 0], AS: [2, 2], M: [3, 1] },
-  'xaa-gcp': { U: [0, 0], A: [1, 1], O: [2, 0], C: [1, 2], S: [3, 1], G: [3, 2] },
+  'agent-gateway-xaa': { U: [0, 0], W: [1, 0], L: [2, 0], A: [1, 1], O: [2, 1], G: [2, 2], GW: [0, 1] },
+  'xaa-atlassian': { U: [0, 1], A: [1, 1], IdP: [2, 0], AS: [2, 2], M: [3, 1] },
+  'xaa-gcp': { U: [0, 1], A: [1, 1], O: [2, 0], C: [1, 2], S: [3, 1], G: [3, 2] },
   'authp-pkjwt': XAA_POS,
   'authp-secret': XAA_POS,
   'authp-public': XAA_POS,
@@ -34,6 +36,8 @@ export const POS = {
 
 const LABELS = {
   'agent-gateway': { T1: 'discover', T3: 'metadata', T4: 'sign-in link', T5: 'token', T6: 'MCP calls' },
+  'hi-a2a': { T0: 'sign in' },
+  'hi-saml': { T1: 'SAML sign-in to agent' },
   'sts-atlassian': { T3: 'initialize' },
   'sts-github': { T3: 'read / open PR' },
   'xaa-atlassian': { T4: 'initialize', P0: 'register (once)' },
@@ -53,6 +57,7 @@ const TOKENS = [
 /** Short arrow label: the token a call returns, otherwise what the call does. */
 export function autoLabel(row) {
   if (!row.step) return /hands over/.test(row.text) ? 'token' : clip(row.text.replace(/^STS token exchange/i, 'STS exchange'), 20);
+  if (row.login) return /web app/i.test(row.toLabel) ? 'sign in to web app' : 'sign in to agent';
   if (row.got === 'auth code') return 'sign in';
   const tok = TOKENS.find(([re]) => re.test(row.got || ''));
   if (tok) return tok[1];
@@ -73,7 +78,7 @@ export function flowBlocks(flowId) {
 
   const pairs = new Map();
   for (const r of seq.rows) {
-    const dashed = !r.step || r.step.startsWith('P');
+    const dashed = !r.step || r.step.startsWith('P') || !!r.login;
     const key = `${r.from}>${r.to}`;
     if (!pairs.has(key)) pairs.set(key, { from: r.from, to: r.to, rows: [] });
     pairs.get(key).rows.push({ ...r, dashed, toLabel: nameOf[r.to] });
@@ -94,9 +99,9 @@ export function flowBlocks(flowId) {
       const b = run.at(-1);
       const step = run.length > 1 ? `${a.step}–${b.step}` : a.step;
       const label = labels[a.step] || (run.length > 1 ? run.map((r) => autoLabel(r)).join(', ') : autoLabel(a));
-      return { step, label: clip(label, 22), dashed: a.dashed, title: run.map((r) => `${r.step || '·'} ${r.title}${r.got ? ` → ${r.got}` : ''}`).join('\n') };
+      return { step, label: clip(label, 22), dashed: a.dashed, login: !!a.login, title: run.map((r) => `${r.step || '·'} ${r.title}${r.got ? ` → ${r.got}` : ''}`).join('\n') };
     });
-    return { from: e.from, to: e.to, items, dashed: items.every((i) => i.dashed) };
+    return { from: e.from, to: e.to, items, dashed: items.every((i) => i.dashed), login: items.some((i) => i.login) };
   });
   return { nodes, edges };
 }

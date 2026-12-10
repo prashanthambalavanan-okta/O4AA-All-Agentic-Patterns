@@ -561,6 +561,23 @@ export async function flowSteps(flow) {
         mcp({ id: 'T3', authScheme: 'basic', userBind: ['T2.cred.username'], passBind: ['T2.cred.password'], tool: INVENTORY_TOOLS[0] }),
       ];
     }
+    case 'nhi-secrets':
+    case 'nhi-service-account': {
+      const isSecret = flow === 'nhi-secrets';
+      const cfg = isSecret ? config.nhiSecrets : config.nhiServiceAccount;
+      return [
+        serviceT1(config.service),
+        vaultedSecretT2({
+          title: isSecret ? 'Retrieve Vaulted Secret' : 'Retrieve Service Account',
+          badge: isSecret ? 'Secret' : 'Service Account',
+          flowCfg: cfg,
+          requested: isSecret ? TOKEN_TYPES.vaulted_secret : TOKEN_TYPES.service_account,
+          subjectBind: ['T1.access_token'],
+          subjectTokenType: cfg.subjectTokenType,
+        }),
+        mcp({ id: 'T3', authScheme: 'basic', userBind: ['T2.cred.username'], passBind: ['T2.cred.password'], tool: INVENTORY_TOOLS[0] }),
+      ];
+    }
     case 'secrets-atlassian': {
       const at = config.atlassian;
       return [

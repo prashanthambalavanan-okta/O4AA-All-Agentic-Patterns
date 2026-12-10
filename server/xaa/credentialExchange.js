@@ -127,3 +127,30 @@ export function requestAtlassianTokenSecret(serviceToken, ov = {}) {
     ov,
   });
 }
+
+/** T2 (NHI · Secrets) — exchange the service app's access token for a vaulted secret. */
+export function requestNhiVaultedSecret(serviceToken, ov = {}) {
+  return requestVaultedCredential({
+    flowCfg: config.nhiSecrets,
+    requestedTokenType: TOKEN_TYPE_VAULTED_SECRET,
+    credentialField: 'vaulted_secret',
+    step: { idToken: serviceToken, subjectTokenType: config.nhiSecrets.subjectTokenType, title: 'Retrieve Vaulted Secret', badge: 'Secret' },
+    ov,
+  });
+}
+
+/** T2 (NHI · Service Account) — exchange the service app's access token for service account credentials. */
+export function requestNhiServiceAccount(serviceToken, ov = {}) {
+  return requestVaultedCredential({
+    flowCfg: config.nhiServiceAccount,
+    requestedTokenType: TOKEN_TYPE_SERVICE_ACCOUNT,
+    credentialField: 'service_account',
+    step: {
+      idToken: serviceToken,
+      subjectTokenType: config.nhiServiceAccount.subjectTokenType,
+      title: 'Retrieve Service Account',
+      badge: 'Service Account',
+    },
+    ov,
+  });
+}

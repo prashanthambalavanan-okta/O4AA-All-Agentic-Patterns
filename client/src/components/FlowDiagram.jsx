@@ -46,7 +46,7 @@ function Item({ it }) {
     left: { x: -(w / 2 + 6), y: 4, anchor: 'end' },
   }[it.side];
   return (
-    <g className={`dg-item ${it.dashed ? 'dashed' : ''}`} transform={`translate(${it.x} ${it.y})`}>
+    <g className={`dg-item ${it.dashed ? 'dashed' : ''} ${it.login ? 'dg-signin' : ''}`} transform={`translate(${it.x} ${it.y})`}>
       <title>{it.title}</title>
       {it.step && (
         <>
@@ -67,7 +67,8 @@ export default function FlowDiagram({ flow }) {
   }, [flow.id]);
   if (!geo) return null;
   const kinds = new Set(geo.nodes.map((n) => n.kind));
-  const hasDashed = geo.lines.some((l) => l.dashed);
+  const hasDashed = geo.lines.some((l) => l.dashed && !l.login);
+  const hasLogin = geo.lines.some((l) => l.login);
 
   return (
     <figure className="dg-figure">
@@ -82,8 +83,8 @@ export default function FlowDiagram({ flow }) {
           </marker>
         </defs>
         {geo.lines.map((l) => {
-          const cls = `dg-line ${l.dashed ? 'dashed' : ''}`;
-          const marker = `url(#${l.dashed ? 'dg-arrow-dim' : 'dg-arrow'})`;
+          const cls = `dg-line ${l.dashed ? 'dashed' : ''} ${l.login ? 'dg-signin' : ''}`;
+          const marker = `url(#${l.dashed && !l.login ? 'dg-arrow-dim' : 'dg-arrow'})`;
           return l.ctrl
             ? <path key={l.key} d={`M${l.x1} ${l.y1}Q${l.ctrl.x} ${l.ctrl.y} ${l.x2} ${l.y2}`} className={cls} markerEnd={marker} />
             : <line key={l.key} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} className={cls} markerEnd={marker} />;
@@ -95,6 +96,7 @@ export default function FlowDiagram({ flow }) {
         {LEGEND.filter(([k]) => kinds.has(k)).map(([k, label]) => (
           <span key={k}><i className={`dg-swatch dg-${k}`} />{label}</span>
         ))}
+        {hasLogin && <span><i className="dg-swatch dg-dash dg-signin" />user signs in</span>}
         {hasDashed && <span><i className="dg-swatch dg-dash" />hand-off or one-time setup</span>}
       </figcaption>
     </figure>

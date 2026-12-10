@@ -7,11 +7,7 @@ export default function Login({ notice }) {
       <div className="login-card">
         {notice && <div className="login-notice">{notice}</div>}
         <h1>Agent Authorization Patterns</h1>
-        <p>
-          Sign in to chat with an agent that uses <strong>Okta Cross-App Access</strong>,{' '}
-          <strong>Secrets</strong>, <strong>Service accounts</strong>, or{' '}
-          <strong>Agent-to-Agent</strong> access to reach a protected API via MCP.
-        </p>
+        <p>Sign in to explore how AI agents securely access apps, APIs and other agents with Okta.</p>
         <button className="btn-primary" onClick={login}>
           Sign in with Okta
         </button>

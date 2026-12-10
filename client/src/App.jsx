@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { getMe, logout, login, a2aLogin, webappLogin, authpLogin } from './api.js';
 import { FLOWS } from './flows.js';
-import { buildHash, parseHash, navForFlow, flowTitle, IDENTITIES, TARGETS, ROOTS } from './taxonomy.js';
+import { buildHash, parseHash, navForFlow, flowTitle, classify, IDENTITIES, TARGETS, ROOTS } from './taxonomy.js';
 import { isForceLogin, supportsForceLogin, startFlowLogin } from './forceLogin.js';
 import Login from './components/Login.jsx';
+import OktaMark from './components/OktaMark.jsx';
 import PatternExplorer from './components/PatternExplorer.jsx';
 import Breadcrumbs from './components/Breadcrumbs.jsx';
 import Chat from './components/Chat.jsx';
@@ -131,6 +132,10 @@ export default function App() {
     ? state.webappUser || state.user
     : state.user;
 
+  // Header title follows the selected tab (or the open flow's tab): Authorization vs Authentication.
+  const activeRoot = (flow && classify(flow.id)?.root) || nav.root;
+  const headerTitle = state.authenticated ? ROOTS.find((r) => r.id === activeRoot)?.label || ROOTS[0].label : ROOTS[0].label;
+
   // Breadcrumbs mirror the explorer selection; with a flow open the flow is the last crumb
   // and every earlier crumb returns to the explorer at that level.
   function crumbParts() {
@@ -151,8 +156,8 @@ export default function App() {
       <header className="app-header">
         <div className="header-left">
           <div className="brand">
-            <span className="brand-mark" aria-hidden="true" />
-            <span className="brand-name">Agent Authorization Patterns</span>
+            <OktaMark />
+            <span className="brand-name">{headerTitle}</span>
           </div>
         </div>
         {state.authenticated && (

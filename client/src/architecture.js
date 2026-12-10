@@ -85,10 +85,10 @@ export const ARCHITECTURE = {
       },
       {
         id: 'T1',
-        title: 'User Login',
-        from: 'Agent (Web App client)',
+        title: 'Web App Login',
+        from: 'Web App',
         to: 'Okta (IdP)',
-        description: 'The agent redeems the T0 code at its /webapp/callback using the web-app client’s secret, and stores the resulting access_token — not an id_token — server-side. Same running app as the agent, a different registered client identity.',
+        description: 'The web app redeems the T0 code at /webapp/callback with its client secret. Because /authorize carried resource = the agent, the access_token it gets back has the agent as its audience. The web app hands that access_token (not an id_token) to the agent.',
       },
       {
         id: 'T2',
@@ -114,19 +114,21 @@ export const ARCHITECTURE = {
     ],
     diagram: `sequenceDiagram
     participant U as User (browser)
-    participant A as Agent (two client identities)
+    participant W as Web App (own OIDC client)
+    participant A as Agent (own client_id + key)
     participant IdP as Okta (IdP)
     participant R as Resource Auth Server
     participant M as Inventory MCP
 
-    Note over A: Logs the user in with a second OIDC client<br/>(client_secret), then exchanges as itself (private_key_jwt)
-    U->>A: Open the agent app, start the flow
-    A-->>U: Redirect to Okta /authorize (web-app client + resource param)
+    Note over W: The user signs in to the web app, which asks for<br/>a token whose audience is the agent (resource param)
+    U->>W: Open the web app, sign in
+    W-->>U: Redirect to Okta /authorize (web-app client + resource = agent)
     U->>IdP: T0 GET /authorize, then authenticate
-    IdP-->>U: T0 302 to agent /webapp/callback with code
-    U->>A: GET /webapp/callback with code
-    A->>IdP: T1 POST /token (code + client_secret)
-    IdP-->>A: access_token (resource-scoped, held in the agent session)
+    IdP-->>U: T0 302 to /webapp/callback with code
+    U->>W: GET /webapp/callback with code
+    W->>IdP: T1 POST /token (code + client_secret)
+    IdP-->>W: access_token (audience = the agent)
+    W->>A: Hand the access_token to the agent
     A->>IdP: T2 Token Exchange (subject: access_token, agent private_key_jwt)
     IdP-->>A: id-JAG
     A->>R: T3 JWT-Bearer (assertion: id-JAG)
@@ -356,6 +358,98 @@ export const ARCHITECTURE = {
     A->>R: T3 JWT-Bearer (assertion: id-JAG)
     R-->>A: Access Token
     A->>M: T4 Tool call (Bearer Access Token)
+    M-->>A: Validated response
+    A-->>Sch: Result reported back to the run`,
+  },
+
+  'nhi-secrets': {
+    summary:
+      'The NHI counterpart to HI - Secrets. There is no user and no browser: a headless service app authenticates with client_credentials (private_key_jwt) and hands its access token to the agent. The agent exchanges that service token at the Okta org server for a vaulted secret held in Okta Privileged Access, exactly as the HI flow exchanges the user’s ID token. The returned username/password are presented to the inventory MCP as HTTP Basic credentials. The only difference from HI - Secrets is the first step: a service app token instead of a user login.',
+    steps: [
+      {
+        id: 'T1',
+        title: 'Client Credentials',
+        from: 'Service App',
+        to: 'Service Auth Server',
+        description: 'private_key_jwt client_credentials grant. No user, no browser redirect — the service app authenticates purely with its own signing key, and the resulting access token is handed straight to the agent.',
+      },
+      {
+        id: 'T2',
+        title: 'Retrieve Vaulted Secret',
+        from: 'Agent',
+        to: 'Okta Org Server',
+        description: 'Token-exchange: subject_token = the service app’s access_token, subject_token_type = access_token, requested_token_type = vaulted-secret, resource = the PAM secret ORN (NHI_SECRETS_RESOURCE, else SECRETS_RESOURCE). Must hit the ORG token endpoint, never a custom auth server.',
+      },
+      {
+        id: 'T3',
+        title: 'MCP Tool Call (HTTP Basic)',
+        from: 'Agent',
+        to: 'Inventory MCP',
+        description: 'The retrieved username/password are sent as HTTP Basic credentials — no bearer token, no signature to verify, just a direct credential match.',
+      },
+    ],
+    diagram: `sequenceDiagram
+    participant Sch as Scheduler / Chat trigger
+    participant S as Service App (own client_id + key)
+    participant SAuth as Service Auth Server
+    participant A as Agent (own client_id + key)
+    participant Org as Okta Org Server (OPA vault)
+    participant M as Inventory MCP
+
+    Note over S,A: No user and no browser anywhere in this flow
+    Sch->>S: Autonomous run starts
+    S->>SAuth: T1 Client Credentials (private_key_jwt)
+    SAuth-->>S: service access_token
+    S->>A: Hand the service access_token to the agent
+    A->>Org: T2 Token Exchange (subject: service access_token) for vaulted-secret
+    Org-->>A: vaulted secret (username / password)
+    A->>M: T3 Tool call (HTTP Basic auth)
+    M-->>A: Validated response
+    A-->>Sch: Result reported back to the run`,
+  },
+
+  'nhi-service-account': {
+    summary:
+      'The NHI counterpart to HI - Service Accounts. A headless service app authenticates with client_credentials (private_key_jwt) and hands its access token to the agent, which exchanges it at the Okta org server for a managed service-account username/password from Okta Privileged Access. The agent then calls the inventory MCP with those credentials over HTTP Basic. Same chain as the HI flow, but started by a service app instead of a user login.',
+    steps: [
+      {
+        id: 'T1',
+        title: 'Client Credentials',
+        from: 'Service App',
+        to: 'Service Auth Server',
+        description: 'private_key_jwt client_credentials grant. No user, no browser redirect — the service app authenticates purely with its own signing key, and the resulting access token is handed straight to the agent.',
+      },
+      {
+        id: 'T2',
+        title: 'Retrieve Service Account',
+        from: 'Agent',
+        to: 'Okta Org Server',
+        description: 'Token-exchange: subject_token = the service app’s access_token, subject_token_type = access_token, requested_token_type = service-account, resource = the service-account ORN (NHI_SERVICE_ACCOUNT_RESOURCE, else SERVICE_ACCOUNT_RESOURCE). Must hit the ORG token endpoint, never a custom auth server.',
+      },
+      {
+        id: 'T3',
+        title: 'MCP Tool Call (HTTP Basic)',
+        from: 'Agent',
+        to: 'Inventory MCP',
+        description: 'The retrieved service-account username/password are sent as HTTP Basic credentials.',
+      },
+    ],
+    diagram: `sequenceDiagram
+    participant Sch as Scheduler / Chat trigger
+    participant S as Service App (own client_id + key)
+    participant SAuth as Service Auth Server
+    participant A as Agent (own client_id + key)
+    participant Org as Okta Org Server (OPA vault)
+    participant M as Inventory MCP
+
+    Note over S,A: No user and no browser anywhere in this flow
+    Sch->>S: Autonomous run starts
+    S->>SAuth: T1 Client Credentials (private_key_jwt)
+    SAuth-->>S: service access_token
+    S->>A: Hand the service access_token to the agent
+    A->>Org: T2 Token Exchange (subject: service access_token) for service-account
+    Org-->>A: service account credentials (username / password)
+    A->>M: T3 Tool call (HTTP Basic auth)
     M-->>A: Validated response
     A-->>Sch: Result reported back to the run`,
   },
@@ -813,7 +907,8 @@ export const ARCHITECTURE = {
     ],
     diagram: `sequenceDiagram
     participant U as User (browser)
-    participant W as Web App / Agent
+    participant W as Web App (own OIDC client)
+    participant A as Agent (own client_id + key)
     participant L as Okta (login AS)
     participant O as Okta (Org AS)
     participant G as Gateway Auth Server
@@ -823,13 +918,14 @@ export const ARCHITECTURE = {
     L-->>U: 302 to /webapp/callback with code
     W->>L: T1 POST /token (code)
     L-->>W: web app access_token
-    W->>O: T2 token-exchange (subject = access_token, audience = gateway AS)
-    O-->>W: id-JAG
-    W->>G: T3 jwt-bearer (assertion = id-JAG)
-    G-->>W: gateway access_token
-    W->>GW: T4 tools/list (Bearer gateway token)
-    GW-->>W: tools
-    W-->>U: Tool list shown in the chat`,
+    W->>A: Hand the web app access_token to the agent
+    A->>O: T2 token-exchange (subject = access_token, audience = gateway AS)
+    O-->>A: id-JAG
+    A->>G: T3 jwt-bearer (assertion = id-JAG)
+    G-->>A: gateway access_token
+    A->>GW: T4 tools/list (Bearer gateway token)
+    GW-->>A: tools
+    A-->>U: Tool list shown in the chat`,
   },
 
   'xaa-atlassian': {

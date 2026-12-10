@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { runServiceFlow, runNhiA2aFlow, runAtlassianFlow, runAtlassianTokenFlow } from './ask.js';
+import { runServiceFlow, runNhiA2aFlow, runAtlassianFlow, runAtlassianTokenFlow, runNhiCredentialFlow } from './ask.js';
 
 // Tool allow-list per schedulable flow — all run on a pure service identity
 // (client_credentials + private_key_jwt), so this route is intentionally
@@ -10,6 +10,8 @@ const SCHEDULABLE_FLOWS = {
   'nhi-a2a': ['get_customer_arr', 'get_customer_payment_details'],
   'secrets-atlassian': ['get_scrum_board_tasks'],
   'secrets-atlassian-token': ['get_scrum_board_tasks'],
+  'nhi-secrets': ['get_inventory_details', 'get_last_5_shipments'],
+  'nhi-service-account': ['get_inventory_details', 'get_last_5_shipments'],
 };
 
 const router = Router();
@@ -34,6 +36,8 @@ router.post('/scheduler/run', async (req, res) => {
         ? await runAtlassianFlow(steps)
         : flow === 'secrets-atlassian-token'
         ? await runAtlassianTokenFlow(steps)
+        : flow === 'nhi-secrets' || flow === 'nhi-service-account'
+        ? await runNhiCredentialFlow(flow, tool, steps)
         : await runServiceFlow(tool, steps);
     res.json({
       ok: true,

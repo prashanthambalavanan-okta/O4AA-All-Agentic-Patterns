@@ -30,7 +30,7 @@ export const FLOWS = {
   },
   'hi-saml': {
     id: 'hi-saml',
-    name: 'HI - SAML - Cross-App Access',
+    name: 'HI - Cross-App Access (Login with a SAML app)',
     tagline: 'SAML SSO → Refresh Token → id-JAG → Resource Access Token → Protected MCP',
     description:
       'The user signs in with a SAML app (IdP-initiated); Okta posts the assertion to the agent. The agent exchanges the SAML assertion for a refresh token, the refresh token for an id-JAG, then a resource access token, and calls the inventory MCP.',
@@ -101,6 +101,49 @@ export const FLOWS = {
       'Exchange the user’s ID token for a service account username/password, then call the inventory MCP using HTTP Basic authentication with those credentials.',
     accent: '#a855f7',
     suggestions: INVENTORY_SUGGESTIONS,
+  },
+  'nhi-secrets': {
+    id: 'nhi-secrets',
+    name: 'NHI - Secrets',
+    tagline: 'Service App → Agent → Vaulted Secret → Protected MCP',
+    description:
+      'A service app gets a client_credentials token, the agent exchanges that service token for a vaulted secret from Okta Privileged Access, then calls the inventory MCP using HTTP Basic authentication with the retrieved credentials.',
+    accent: '#2563eb',
+    // No user-login step — this flow runs on the service identity.
+    prependLogin: false,
+    suggestions: INVENTORY_SUGGESTIONS,
+    scheduler: {
+      badge: 'NHI · NO HUMAN LOGIN',
+      title: 'Scheduled Task',
+      blurb:
+        'The same NHI - Secrets chain as the chat demo, kicked off by a scheduler instead of a question. This page and its endpoint are unauthenticated — the only identity on the wire is the service app’s, via client_credentials + private_key_jwt.',
+      toolLabel: 'Inventory tool',
+      tools: [
+        { value: 'get_inventory_details', label: 'Inventory details' },
+        { value: 'get_last_5_shipments', label: 'Last 5 shipments' },
+      ],
+    },
+  },
+  'nhi-service-account': {
+    id: 'nhi-service-account',
+    name: 'NHI - Service Accounts',
+    tagline: 'Service App → Agent → Service Account Creds → Protected MCP',
+    description:
+      'A service app gets a client_credentials token, the agent exchanges that service token for a service account username/password from Okta Privileged Access, then calls the inventory MCP using HTTP Basic authentication with those credentials.',
+    accent: '#9333ea',
+    prependLogin: false,
+    suggestions: INVENTORY_SUGGESTIONS,
+    scheduler: {
+      badge: 'NHI · NO HUMAN LOGIN',
+      title: 'Scheduled Task',
+      blurb:
+        'The same NHI - Service Accounts chain as the chat demo, kicked off by a scheduler instead of a question. This page and its endpoint are unauthenticated — the only identity on the wire is the service app’s, via client_credentials + private_key_jwt.',
+      toolLabel: 'Inventory tool',
+      tools: [
+        { value: 'get_inventory_details', label: 'Inventory details' },
+        { value: 'get_last_5_shipments', label: 'Last 5 shipments' },
+      ],
+    },
   },
   'client-credentials': {
     id: 'client-credentials',

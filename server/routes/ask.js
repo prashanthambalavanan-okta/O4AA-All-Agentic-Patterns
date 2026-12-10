@@ -6,7 +6,14 @@ import {
   TOKEN_TYPE_ID_TOKEN,
   TOKEN_TYPE_ACCESS_TOKEN,
 } from '../xaa/tokenExchange.js';
-import { requestVaultedSecret, requestServiceAccount, requestAtlassianSecret, requestAtlassianTokenSecret } from '../xaa/credentialExchange.js';
+import {
+  requestVaultedSecret,
+  requestServiceAccount,
+  requestNhiVaultedSecret,
+  requestNhiServiceAccount,
+  requestAtlassianSecret,
+  requestAtlassianTokenSecret,
+} from '../xaa/credentialExchange.js';
 import { requestServiceToken, requestServiceIdJag, exchangeServiceIdJag } from '../xaa/serviceFlow.js';
 import { exchangeSamlForRefreshToken, exchangeRefreshForIdJag } from '../xaa/samlFlow.js';
 import { requestResourceToken, readPullRequests, openPullRequest, revokeStsToken } from '../xaa/stsBroker.js';
@@ -157,6 +164,35 @@ async function runCredentialFlow(flow, idToken, toolName, steps) {
     return 'Access denied: the retrieved credentials did not match the MCP server (HTTP 401). See step T3.';
   }
 
+  const result = await callMcpTool(toolName);
+  steps.push(buildBasicMcpStep(toolName, t2.creds, result, true));
+  return summarize(toolName, result);
+}
+
+// NHI · Secrets / Service Account: service client_credentials → vaulted creds (subject =
+// the service token) → MCP with HTTP Basic. Same as the HI flows minus the user login.
+async function runNhiCredentialFlow(flow, toolName, steps) {
+  const isSecret = flow === 'nhi-secrets';
+  const label = isSecret ? 'vaulted secret' : 'service account';
+  const flowCfg = isSecret ? config.nhiSecrets : config.nhiServiceAccount;
+  if (!flowCfg.resource) {
+    return `NHI ${label} flow is not configured — set ${isSecret ? 'NHI_SECRETS_RESOURCE (or SECRETS_RESOURCE)' : 'NHI_SERVICE_ACCOUNT_RESOURCE (or SERVICE_ACCOUNT_RESOURCE)'}.`;
+  }
+  if (!config.service.clientId || !config.service.privateKeyFile) {
+    return 'Service App is not configured — set SERVICE_CLIENT_ID and SERVICE_PRIVATE_KEY_FILE.';
+  }
+  const t1 = await requestServiceToken();
+  steps.push(t1.step);
+  if (!t1.ok) return 'The client_credentials request failed — see step T1 for the error response.';
+
+  const t2 = isSecret ? await requestNhiVaultedSecret(t1.token) : await requestNhiServiceAccount(t1.token);
+  steps.push(t2.step);
+  if (!t2.ok) return `The ${label} request failed — see step T2 for the error response.`;
+
+  if (!validateBasic(t2.creds)) {
+    steps.push(buildBasicMcpStep(toolName, t2.creds, null, false));
+    return 'Access denied: the retrieved credentials did not match the MCP server (HTTP 401). See step T3.';
+  }
   const result = await callMcpTool(toolName);
   steps.push(buildBasicMcpStep(toolName, t2.creds, result, true));
   return summarize(toolName, result);
@@ -376,6 +412,8 @@ router.post('/ask', async (req, res) => {
     let prefill;
     if (flow === 'secrets' || flow === 'service-account') {
       answer = await runCredentialFlow(flow, req.session.idToken, toolName, steps);
+    } else if (flow === 'nhi-secrets' || flow === 'nhi-service-account') {
+      answer = await runNhiCredentialFlow(flow, toolName, steps);
     } else if (flow === 'secrets-atlassian-token') {
       answer = await runAtlassianTokenFlow(steps);
     } else if (flow === 'secrets-atlassian') {
@@ -484,6 +522,6 @@ router.post('/sts/revoke', async (req, res) => {
 
 // Reused by the unauthenticated scheduler routes — both flows already run on a
 // pure service identity, so calling them outside of a user session is legitimate.
-export { runServiceFlow, runNhiA2aFlow, runAtlassianFlow, runAtlassianTokenFlow };
+export { runServiceFlow, runNhiA2aFlow, runAtlassianFlow, runAtlassianTokenFlow, runNhiCredentialFlow };
 
 export default router;
