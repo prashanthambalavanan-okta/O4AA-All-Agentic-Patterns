@@ -774,6 +774,73 @@ export async function flowSteps(flow) {
         atlassianMcp({ id: 'T4', cfg: x, tokenBind: ['T3.access_token'], fallbackBind: ['T2.claims.aud_tenant'], envPrefix: 'ATLASSIAN_XAA' }),
       ];
     }
+    case 'hi-a2a-sts-atlassian':
+    case 'hi-a2a-xaa-atlassian': {
+      // Same T1–T3 as HI - A2A; then Agent 2 reaches Atlassian with the Agent1→Agent2 token.
+      const fin = config.a2a.financeAgent;
+      const finAuth = () => authFrom({ clientId: fin.clientId, kid: fin.kid, privateKeyFile: fin.privateKeyFile });
+      const head = a2aChain(SUBJECTS.a2a(), TOKEN_TYPES.access_token).slice(0, 3);
+      const AG2 = 'Agent 2 (Finance)';
+      if (flow === 'hi-a2a-sts-atlassian') {
+        const sts = config.stsAtlassian;
+        return [
+          ...head,
+          tokenExchange({
+            id: 'T4',
+            title: 'Atlassian Token Request (STS)',
+            badge: 'STS',
+            from: AG2,
+            to: 'Okta Org Server',
+            tokenUrl: config.sts.tokenUrl,
+            auth: finAuth(),
+            subjectBind: ['T3.access_token'],
+            subjectTokenType: TOKEN_TYPES.access_token,
+            requestedTokenType: TOKEN_TYPES.oauth_sts,
+            resource: sts.resource,
+            scope: sts.scopes,
+            hideAudience: true,
+          }),
+          { ...atlassianMcp({ id: 'T5', cfg: sts, tokenBind: ['T4.access_token'], envPrefix: 'ATLASSIAN_STS' }), from: AG2 },
+        ];
+      }
+      const x = config.xaaAtlassian;
+      const creds = getAtlassianCredentials();
+      return [
+        ...head,
+        tokenExchange({
+          id: 'T4',
+          title: 'ID-JAG Request for Atlassian',
+          from: AG2,
+          to: 'Org Auth Server',
+          tokenUrl: x.idJagTokenUrl,
+          auth: finAuth(),
+          subjectBind: ['T3.access_token'],
+          subjectTokenType: TOKEN_TYPES.access_token,
+          audience: x.audience,
+          scope: x.scopes,
+          resource: x.resource,
+        }),
+        {
+          ...jwtBearer({
+            id: 'T5',
+            title: 'Access Token Request (Atlassian)',
+            to: 'Atlassian Auth Server',
+            tokenUrl: x.tokenUrl,
+            bind: ['T4.access_token'],
+            requestedTokenType: TOKEN_TYPES.access_token,
+            acceptJson: true,
+            authLabel: 'Atlassian (DCR) client authentication',
+            auth: authFrom({
+              method: creds?.clientSecret ? 'client_secret_post' : 'none',
+              clientId: creds?.clientId,
+              clientSecret: creds?.clientSecret,
+            }),
+          }),
+          from: AG2,
+        },
+        { ...atlassianMcp({ id: 'T6', cfg: x, tokenBind: ['T5.access_token'], fallbackBind: ['T4.claims.aud_tenant'], envPrefix: 'ATLASSIAN_XAA' }), from: AG2 },
+      ];
+    }
     case 'xaa-gcp': {
       const g = config.googleWif;
       const bq = `https://bigquery.googleapis.com/bigquery/v2/projects/${g.projectId || '<project-id>'}`;

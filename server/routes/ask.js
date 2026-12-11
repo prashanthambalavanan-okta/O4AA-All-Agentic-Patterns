@@ -35,6 +35,7 @@ import { requireFlowAuth, requireValidSubjectToken } from './authGate.js';
 import { runAuthPatternFlow } from '../xaa/authPatternFlow.js';
 import { runXaaAtlassianFlow } from '../xaa/xaaAtlassian.js';
 import { runGoogleWifFlow } from '../xaa/googleWif.js';
+import { runA2aStsAtlassianFlow, runA2aXaaAtlassianFlow } from '../xaa/a2aAtlassian.js';
 import { runAgentGatewayFlow, runAgentGatewayXaaFlow, parseGatewayIntent } from '../xaa/agentGateway.js';
 
 const router = Router();
@@ -494,6 +495,14 @@ router.post('/ask', async (req, res) => {
       answer = await runHiA2aFlow(req.session.a2aAccessToken, routeFinanceTool(question), steps);
     } else if (flow === 'nhi-a2a') {
       answer = await runNhiA2aFlow(routeFinanceTool(question), steps);
+    } else if (flow === 'hi-a2a-sts-atlassian') {
+      const action = /\b(create|open|new|raise|file)\b/i.test(question || '') ? 'create' : 'read';
+      const r = await runA2aStsAtlassianFlow(req.session.a2aAccessToken, steps, action);
+      answer = r.answer;
+      interaction = r.interaction;
+    } else if (flow === 'hi-a2a-xaa-atlassian') {
+      const action = /\b(create|open|new|raise|file)\b/i.test(question || '') ? 'create' : 'read';
+      answer = await runA2aXaaAtlassianFlow(req.session.a2aAccessToken, steps, action);
     } else if (flow === 'hi-a2a-secrets' || flow === 'hi-a2a-service-account') {
       const kind = flow === 'hi-a2a-secrets' ? 'secret' : 'service-account';
       answer = await runA2aCredentialFlow(kind, req.session.a2aAccessToken, routeFinanceTool(question), steps);

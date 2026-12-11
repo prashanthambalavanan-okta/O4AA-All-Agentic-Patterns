@@ -106,8 +106,8 @@ const HI_BANDS = {
   ],
   a2a: [
     group('MCP', 'none', [
-      mech('sts', 'available', [leaf('GitHub', 'none'), leaf('Slack', 'none'), leaf('Atlassian', 'none')]),
-      mech('xaa3p', 'available', [leaf('Atlassian', 'none'), leaf('Datadog', 'none')]),
+      mech('sts', 'live', [leaf('GitHub', 'none'), leaf('Slack', 'none'), leaf('Atlassian', 'live', ['hi-a2a-sts-atlassian'])]),
+      mech('xaa3p', 'live', [leaf('Atlassian', 'live', ['hi-a2a-xaa-atlassian']), leaf('Datadog', 'none')]),
       mech('xaa1p', 'live', [leaf(SELF_HOSTED, 'live', ['hi-a2a'])]),
     ]),
     group('API', 'none', [mech('secrets', 'live', null, ['hi-a2a-secrets']), mech('sa', 'live', null, ['hi-a2a-service-account']), mech('bearer', 'available')]),

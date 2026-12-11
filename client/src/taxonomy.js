@@ -67,6 +67,8 @@ const CLASSIFICATION = {
   'hi-a2a': ['HI', 'agent'],
   'hi-a2a-secrets': ['HI', 'agent'],
   'hi-a2a-service-account': ['HI', 'agent'],
+  'hi-a2a-sts-atlassian': ['HI', 'agent'],
+  'hi-a2a-xaa-atlassian': ['HI', 'agent'],
   secrets: ['HI', 'api'],
   'service-account': ['HI', 'api'],
   'agent-gateway': ['HI', 'gateway'],
@@ -96,7 +98,7 @@ export const FILTERS = { ...MECHANISMS, ...EXTRA_FILTERS };
 const MECH_OF = {
   xaa: 'XAA', 'xaa-webapp': 'XAA', 'hi-saml': 'XAA', 'xaa-atlassian': 'XAA', 'xaa-gcp': 'XAA',
   'hi-a2a': 'XAA', 'nhi-a2a': 'XAA', 'client-credentials': 'XAA', 'agent-gateway-xaa': 'XAA',
-  'sts-github': 'STS', 'sts-atlassian': 'STS', 'agent-gateway': 'STS',
+  'sts-github': 'STS', 'sts-atlassian': 'STS', 'agent-gateway': 'STS', 'hi-a2a-sts-atlassian': 'STS', 'hi-a2a-xaa-atlassian': 'XAA',
   secrets: 'OPA', 'service-account': 'OPA', 'secrets-atlassian': 'OPA', 'secrets-atlassian-token': 'OPA',
   'nhi-secrets': 'OPA', 'nhi-service-account': 'OPA', 'hi-a2a-secrets': 'OPA', 'hi-a2a-service-account': 'OPA',
   'nhi-a2a-secrets': 'OPA', 'nhi-a2a-service-account': 'OPA',

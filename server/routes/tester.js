@@ -52,7 +52,7 @@ function loginApps(currentFlow) {
   const apps = [
     { label: 'Agent login app', env: 'OKTA_CLIENT_ID', clientId: config.okta.clientId, flows: DEFAULT_FLOWS },
     { label: 'Web App', env: 'WEBAPP_CLIENT_ID', clientId: config.webapp.clientId, flows: ['xaa-webapp'] },
-    { label: 'A2A login app', env: 'A2A_OKTA_CLIENT_ID', clientId: config.a2a.okta.clientId, flows: ['hi-a2a', 'hi-a2a-secrets', 'hi-a2a-service-account'] },
+    { label: 'A2A login app', env: 'A2A_OKTA_CLIENT_ID', clientId: config.a2a.okta.clientId, flows: ['hi-a2a', 'hi-a2a-secrets', 'hi-a2a-service-account', 'hi-a2a-sts-atlassian', 'hi-a2a-xaa-atlassian'] },
     ...Object.values(ap).map((a) => ({
       label: `${a.label} agent`,
       env: `${a.id.toUpperCase()}_AGENT_CLIENT_ID`,

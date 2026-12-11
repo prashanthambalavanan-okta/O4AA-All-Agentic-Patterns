@@ -34,7 +34,8 @@ export async function requestResourceToken(idToken, ov = {}) {
     grant_type: GRANT_TOKEN_EXCHANGE,
     requested_token_type: TOKEN_TYPE_OAUTH_STS,
     subject_token: idToken,
-    subject_token_type: TOKEN_TYPE_ID_TOKEN,
+    // id_token for the single-agent flows; the delegated access token when Agent 2 asks (A2A).
+    subject_token_type: ov.subjectTokenType ?? TOKEN_TYPE_ID_TOKEN,
     resource,
     client_assertion_type: CLIENT_ASSERTION_TYPE,
     client_assertion: clientAssertion,

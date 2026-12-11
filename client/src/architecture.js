@@ -924,6 +924,205 @@ export const ARCHITECTURE = {
     A1-->>Sch: Result reported back to the run`,
   },
 
+  'hi-a2a-sts-atlassian': {
+    summary:
+      'Agent-to-agent to a third-party resource through Okta’s brokered consent. The first half is HI - A2A unchanged: the user signs into Agent 1 (Inventory), which mints an id-JAG for Agent 2 (Finance) and redeems it for a token it hands to Agent 2. Agent 2 then presents that delegated token to the Okta STS broker for the user’s Atlassian connection, signed with its own key. The token still names the user, so Okta brokers that user’s Atlassian token; the first time, Okta answers interaction_required and the user consents in the browser before the retry succeeds. Agent 2 then works in Jira through Atlassian’s Rovo MCP with the user’s Jira permissions. The Finance Agent app needs the Atlassian managed connection in Okta, like the agent in HI - STS Broker (Atlassian).',
+    steps: [
+      {
+        id: 'T0',
+        title: 'Authorization Request',
+        from: 'User (browser)',
+        to: 'Org Auth Server',
+        description: 'Agent 1 redirects the browser to /authorize with the A2A flow’s own client registration, PKCE (S256), state, nonce and a resource indicator naming the Inventory Agent — identical to HI - A2A’s T0.',
+      },
+      {
+        id: 'T1',
+        title: 'User Login',
+        from: 'Agent 1 (Inventory)',
+        to: 'Org Auth Server',
+        description: 'Agent 1 redeems the T0 code at /a2a/callback; the user’s access_token is stored in Agent 1’s session — identical to HI - A2A’s T1.',
+      },
+      {
+        id: 'T2',
+        title: 'ID-JAG Request for Agent 2',
+        from: 'Agent 1 (Inventory)',
+        to: 'Org Auth Server',
+        description: 'subject_token = the user’s A2A access_token from T1, requested_token_type = id-JAG, audience = Agent 2’s auth server. Signed as Agent 1.',
+      },
+      {
+        id: 'T3',
+        title: 'Access Token Request',
+        from: 'Agent 1 (Inventory)',
+        to: 'Agent 2 Auth Server',
+        description: 'JWT-Bearer grant redeeming the id-JAG from T2, authenticated as Agent 1. Agent 1 hands this token to Agent 2 as its delegated credential.',
+      },
+      {
+        id: 'T4',
+        title: 'Atlassian Token Request (STS)',
+        from: 'Agent 2 (Finance)',
+        to: 'Okta Org Server',
+        description: 'subject_token = the Agent1→Agent2 token from T3, subject_token_type = access_token, requested_token_type = oauth-sts, resource = the Atlassian connection (ATLASSIAN_STS_RESOURCE). Signed as Agent 2. Returns HTTP 400 interaction_required + an interaction_uri the first time; the user consents in the browser and Agent 2 retries the same request.',
+      },
+      {
+        id: 'T5',
+        title: 'Atlassian MCP · initialize',
+        from: 'Agent 2 (Finance)',
+        to: 'Atlassian MCP',
+        description: 'JSON-RPC initialize to mcp.atlassian.com with the brokered token as the Bearer — opens an MCP session. If no site is configured, Agent 2 then lists the token’s sites.',
+      },
+      {
+        id: 'T6',
+        title: 'MCP Tool Call · Read / Create Jira Ticket',
+        from: 'Agent 2 (Finance)',
+        to: 'Atlassian MCP',
+        description: 'tools/call searchJiraIssuesUsingJql (read) or createJiraIssue (write) — performed as the signed-in user, with that user’s Jira permissions.',
+      },
+    ],
+    diagram: `sequenceDiagram
+    participant U as User (browser)
+    participant A1 as Agent 1 (Inventory)
+    participant Org as Okta Org Server (STS broker)
+    participant A2Auth as Agent 2 Auth Server
+    participant A2 as Agent 2 (Finance)
+    participant M as Atlassian MCP (mcp.atlassian.com)
+
+    U->>A1: Open Agent 1, start the flow
+    A1-->>U: Redirect to Okta /authorize (A2A client + resource param)
+    U->>Org: T0 GET /authorize, then authenticate
+    Org-->>U: T0 302 to agent /a2a/callback with code
+    U->>A1: GET /a2a/callback with code
+    A1->>Org: T1 POST /token (code + client_secret)
+    Org-->>A1: user access_token (held in Agent 1's session)
+    A1->>Org: T2 id-JAG for Agent 2 (subject: user access_token)
+    Org-->>A1: id-JAG
+    A1->>A2Auth: T3 JWT-Bearer (assertion: id-JAG)
+    A2Auth-->>A1: Agent1-to-Agent2 token
+    A1->>A2: Delegate the task, passing the Agent1-to-Agent2 token
+    A2->>Org: T4 Resource Token Exchange (subject: Agent1-to-Agent2 token)
+    alt consent already granted
+        Org-->>A2: brokered Atlassian access_token
+    else first time or after revoke
+        Org-->>A2: 400 interaction_required + interaction_uri
+        A2-->>U: Show the interaction_uri as a consent link
+        U->>Org: Authorize the Atlassian connection
+        U->>A2: Return to the agent and retry
+        A2->>Org: T4 (retry) Resource Token Exchange
+        Org-->>A2: brokered Atlassian access_token
+    end
+    A2->>M: T5 MCP initialize (Bearer access_token)
+    M-->>A2: MCP session
+    A2->>M: T6 tools/call searchJiraIssuesUsingJql or createJiraIssue
+    M-->>A2: Jira issue data
+    A2-->>A1: Result returned to Agent 1
+    A1-->>U: Tickets shown in the agent UI`,
+  },
+
+  'hi-a2a-xaa-atlassian': {
+    summary:
+      'Agent-to-agent to a third-party resource with Cross-App Access end to end. The first half is HI - A2A unchanged: the user signs into Agent 1 (Inventory), which mints an id-JAG for Agent 2 (Finance) and redeems it for a token it hands to Agent 2. Agent 2 then exchanges that delegated token at the Okta org authorization server for a second id-JAG, this one addressed to Atlassian, signed with its own key. Atlassian trusts Okta as an issuer, so Agent 2 redeems the id-JAG at Atlassian’s token endpoint with the agent’s Atlassian client (registered once via DCR) and gets an Atlassian access token for the user, which it uses on Atlassian’s Rovo MCP. No consent screen and no stored Atlassian token: Okta policy decides, per user and per agent, whether the id-JAG is issued. The Finance Agent app needs the Atlassian resource in Okta Cross-App Access, with the DCR client_id set on it.',
+    steps: [
+      {
+        id: 'P0',
+        title: 'Dynamic Client Registration (one-time)',
+        from: 'Agent',
+        to: 'Atlassian Auth Server',
+        description: 'POST <Atlassian issuer>/dcr/register with grant_types including urn:ietf:params:oauth:grant-type:jwt-bearer. Atlassian returns a client_id and client_secret. Shared with HI - Cross-App Access (Atlassian); done once.',
+      },
+      {
+        id: 'T0',
+        title: 'Authorization Request',
+        from: 'User (browser)',
+        to: 'Org Auth Server',
+        description: 'Agent 1 redirects the browser to /authorize with the A2A flow’s own client registration, PKCE (S256), state, nonce and a resource indicator naming the Inventory Agent — identical to HI - A2A’s T0.',
+      },
+      {
+        id: 'T1',
+        title: 'User Login',
+        from: 'Agent 1 (Inventory)',
+        to: 'Org Auth Server',
+        description: 'Agent 1 redeems the T0 code at /a2a/callback; the user’s access_token is stored in Agent 1’s session — identical to HI - A2A’s T1.',
+      },
+      {
+        id: 'T2',
+        title: 'ID-JAG Request for Agent 2',
+        from: 'Agent 1 (Inventory)',
+        to: 'Org Auth Server',
+        description: 'subject_token = the user’s A2A access_token from T1, requested_token_type = id-JAG, audience = Agent 2’s auth server. Signed as Agent 1.',
+      },
+      {
+        id: 'T3',
+        title: 'Access Token Request',
+        from: 'Agent 1 (Inventory)',
+        to: 'Agent 2 Auth Server',
+        description: 'JWT-Bearer grant redeeming the id-JAG from T2, authenticated as Agent 1. Agent 1 hands this token to Agent 2 as its delegated credential.',
+      },
+      {
+        id: 'T4',
+        title: 'ID-JAG Request for Atlassian',
+        from: 'Agent 2 (Finance)',
+        to: 'Okta Org Server',
+        description: 'grant_type = token-exchange, subject_token = the Agent1→Agent2 token from T3, subject_token_type = access_token, requested_token_type = id-jag, audience = the Atlassian issuer, scope = Atlassian scopes. Signed as Agent 2 (private_key_jwt). Must go to the ORG authorization server.',
+      },
+      {
+        id: 'T5',
+        title: 'Access Token Request (Atlassian)',
+        from: 'Agent 2 (Finance)',
+        to: 'Atlassian Auth Server',
+        description: 'POST auth.atlassian.com/oauth/token with grant_type = jwt-bearer, assertion = the id-JAG, and the DCR client_id / client_secret from P0. Atlassian validates the id-JAG against the trusted Okta issuer and returns an Atlassian access token for the user.',
+      },
+      {
+        id: 'T6',
+        title: 'Atlassian MCP · initialize',
+        from: 'Agent 2 (Finance)',
+        to: 'Atlassian MCP',
+        description: 'JSON-RPC initialize to Atlassian’s Rovo MCP server with the Atlassian token as the Bearer — opens an MCP session. Unless ATLASSIAN_XAA_CLOUD_ID is set, Agent 2 then lists the token’s sites.',
+      },
+      {
+        id: 'T7',
+        title: 'MCP Tool Call · Read / Create Jira Ticket',
+        from: 'Agent 2 (Finance)',
+        to: 'Atlassian MCP',
+        description: 'tools/call searchJiraIssuesUsingJql (read) or createJiraIssue (write) — performed as the signed-in user, with that user’s Jira permissions.',
+      },
+    ],
+    diagram: `sequenceDiagram
+    participant U as User (browser)
+    participant A1 as Agent 1 (Inventory)
+    participant Org as Okta Org Server
+    participant A2Auth as Agent 2 Auth Server
+    participant A2 as Agent 2 (Finance)
+    participant AS as Atlassian Auth Server
+    participant M as Atlassian MCP (Rovo)
+    rect rgb(232, 240, 254)
+    Note over A2,AS: One-time setup (P0)
+    A2->>AS: P0 POST /dcr/register (grant_types incl. jwt-bearer)
+    AS-->>A2: client_id + client_secret
+    end
+
+    U->>A1: Open Agent 1, start the flow
+    A1-->>U: Redirect to Okta /authorize (A2A client + resource param)
+    U->>Org: T0 GET /authorize, then authenticate
+    Org-->>U: T0 302 to agent /a2a/callback with code
+    U->>A1: GET /a2a/callback with code
+    A1->>Org: T1 POST /token (code + client_secret)
+    Org-->>A1: user access_token (held in Agent 1's session)
+    A1->>Org: T2 id-JAG for Agent 2 (subject: user access_token)
+    Org-->>A1: id-JAG
+    A1->>A2Auth: T3 JWT-Bearer (assertion: id-JAG)
+    A2Auth-->>A1: Agent1-to-Agent2 token
+    A1->>A2: Delegate the task, passing the Agent1-to-Agent2 token
+    A2->>Org: T4 Token Exchange (subject: Agent1-to-Agent2 token, audience: Atlassian issuer)
+    Org-->>A2: id-JAG (aud = Atlassian)
+    A2->>AS: T5 POST /oauth/token (jwt-bearer, id-JAG, DCR client_id/secret)
+    AS-->>A2: Atlassian access_token (the user)
+    A2->>M: T6 MCP initialize (Bearer access_token)
+    M-->>A2: MCP session
+    A2->>M: T7 tools/call searchJiraIssuesUsingJql or createJiraIssue
+    M-->>A2: Jira issue data
+    A2-->>A1: Result returned to Agent 1
+    A1-->>U: Tickets shown in the agent UI`,
+  },
+
   'nhi-a2a': {
     summary:
       'The exact same six-hop chain as "HI - A2A - 1P MCP (XAA)" — same two agents, same Org authorization server, same Finance MCP — except T1 is a service app authenticating with client_credentials instead of a human logging in. A scheduled run replaces the browser: the service app gets its own access token and hands it to Agent 1, and from there the id-JAG chain is byte-for-byte the same shape. Nothing downstream of T1 knows or cares whether the subject token originated from a person or a service identity; that’s the point of the comparison.',

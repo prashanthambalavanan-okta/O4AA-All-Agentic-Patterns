@@ -206,6 +206,41 @@ export const FLOWS = {
       { label: 'Get Customer Payments', text: 'Get customer payments' },
     ],
   },
+  'hi-a2a-sts-atlassian': {
+    id: 'hi-a2a-sts-atlassian',
+    name: 'HI - A2A - STS Broker (Atlassian)',
+    tagline: 'User → Inventory Agent → Finance Agent → STS Brokered Consent → Atlassian MCP (Jira)',
+    description:
+      'Agent-to-agent on the user’s behalf to a third-party resource. The Inventory Agent gets a token for the Finance Agent exactly as in HI - A2A; the Finance Agent then asks Okta to broker the user’s Atlassian token with that delegated token. If consent is needed, Okta returns interaction_required — authorize, then retry — and the Finance Agent reads or creates Jira tickets through Atlassian’s MCP.',
+    accent: '#0052cc',
+    authContext: 'a2a',
+    resourceParty: '3P',
+    suggestions: [
+      { label: 'Read Jira tickets', text: 'Read Jira tickets' },
+      { label: 'Create a Jira ticket', text: 'Create a new Jira ticket' },
+    ],
+    greeting: 'Click “Read Jira tickets” or “Create a Jira ticket” to start.',
+    placeholder: 'Ask the agent to read or create Jira tickets…',
+  },
+  'hi-a2a-xaa-atlassian': {
+    id: 'hi-a2a-xaa-atlassian',
+    name: 'HI - A2A - Cross-App Access (Atlassian)',
+    note: 'Agent 2 requests the id-JAG · Atlassian registered via DCR',
+    testNote: 'Use oktaforai@atko.email for testing',
+    tagline: 'User → Inventory Agent → Finance Agent → id-JAG → Atlassian Access Token → Atlassian MCP (Jira)',
+    description:
+      'Agent-to-agent on the user’s behalf to a third-party resource. The Inventory Agent gets a token for the Finance Agent exactly as in HI - A2A; the Finance Agent then exchanges that delegated token for an id-JAG targeted at Atlassian, redeems it at Atlassian for an Atlassian access token, and reads or creates Jira tickets through Atlassian’s MCP.',
+    accent: '#2684ff',
+    authContext: 'a2a',
+    resourceParty: '3P',
+    prerequisite: 'atlassian-dcr',
+    suggestions: [
+      { label: 'Read Jira tickets', text: 'Read Jira tickets' },
+      { label: 'Create a Jira ticket', text: 'Create a new Jira ticket' },
+    ],
+    greeting: 'Click “Read Jira tickets” or “Create a Jira ticket” to start.',
+    placeholder: 'Ask the agent to read or create Jira tickets…',
+  },
   'nhi-a2a': {
     id: 'nhi-a2a',
     name: 'NHI - A2A - 1P MCP (XAA)',
