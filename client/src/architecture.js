@@ -202,7 +202,7 @@ export const ARCHITECTURE = {
 
   secrets: {
     summary:
-      'The user signs into the agent exactly as in Cross-App Access, so the agent again ends up holding the user’s ID token. But instead of minting an id-JAG for a resource authorization server, the agent exchanges that ID token directly for a vaulted secret stored in Okta Privileged Access — a much shorter chain, with no resource auth server and no id-JAG involved at all. The returned username/password are presented to the inventory MCP as plain HTTP Basic credentials, which the MCP checks against its own configured pair.',
+      'The user signs into the agent exactly as in Cross-App Access, so the agent again ends up holding the user’s ID token. But instead of minting an id-JAG for a resource authorization server, the agent exchanges that ID token directly for a vaulted secret stored in Okta Privileged Access — a much shorter chain, with no resource auth server and no id-JAG involved at all. The returned username/password are presented to the Inventory REST API as plain HTTP Basic credentials, which the API checks against its own configured pair.',
     steps: [
       {
         id: 'T0',
@@ -227,17 +227,17 @@ export const ARCHITECTURE = {
       },
       {
         id: 'T3',
-        title: 'MCP Tool Call (HTTP Basic)',
+        title: 'API Call (HTTP Basic)',
         from: 'Agent',
-        to: 'Inventory MCP',
-        description: 'The retrieved username/password are sent as HTTP Basic credentials — no bearer token, no signature to verify, just a direct credential match.',
+        to: 'Inventory API',
+        description: 'GET /api/inventory/v1/inventory (or /v1/shipments) with the retrieved username/password as HTTP Basic credentials — no bearer token, no signature to verify, just a direct credential match at the API.',
       },
     ],
     diagram: `sequenceDiagram
     participant U as User (browser)
     participant A as Agent (OIDC client)
     participant IdP as Okta (IdP / Org Server)
-    participant M as Inventory MCP
+    participant M as Inventory API
 
     U->>A: Open the agent app, start the flow
     A-->>U: Redirect to Okta /authorize (code + PKCE)
@@ -248,14 +248,14 @@ export const ARCHITECTURE = {
     IdP-->>A: id_token (held in the agent session)
     A->>IdP: T2 Token Exchange (subject: id_token) for vaulted-secret
     IdP-->>A: vaulted secret (username / password)
-    A->>M: T3 Tool call (HTTP Basic auth)
-    M-->>A: Validated response
+    A->>M: T3 GET /v1/inventory (HTTP Basic auth)
+    M-->>A: JSON response (credentials matched)
     A-->>U: Answer rendered in the agent UI`,
   },
 
   'service-account': {
     summary:
-      'Structurally identical to the Secrets flow — same login into the agent, same org-token-endpoint exchange, same HTTP Basic MCP call — but the credential retrieved is a managed service-account username/password instead of an arbitrary vaulted secret. This is the pattern for giving an agent access to legacy systems that only understand username/password, without ever storing that password in the agent itself.',
+      'Structurally identical to the Secrets flow — same login into the agent, same org-token-endpoint exchange, same HTTP Basic API call — but the credential retrieved is a managed service-account username/password instead of an arbitrary vaulted secret. This is the pattern for giving an agent access to legacy systems that only understand username/password, without ever storing that password in the agent itself.',
     steps: [
       {
         id: 'T0',
@@ -280,17 +280,17 @@ export const ARCHITECTURE = {
       },
       {
         id: 'T3',
-        title: 'MCP Tool Call (HTTP Basic)',
+        title: 'API Call (HTTP Basic)',
         from: 'Agent',
-        to: 'Inventory MCP',
-        description: 'The retrieved service-account username/password are sent as HTTP Basic credentials.',
+        to: 'Inventory API',
+        description: 'GET /api/inventory/v1/inventory (or /v1/shipments) with the retrieved service-account username/password as HTTP Basic credentials.',
       },
     ],
     diagram: `sequenceDiagram
     participant U as User (browser)
     participant A as Agent (OIDC client)
     participant IdP as Okta (IdP / Org Server)
-    participant M as Inventory MCP
+    participant M as Inventory API
 
     U->>A: Open the agent app, start the flow
     A-->>U: Redirect to Okta /authorize (code + PKCE)
@@ -301,8 +301,8 @@ export const ARCHITECTURE = {
     IdP-->>A: id_token (held in the agent session)
     A->>IdP: T2 Token Exchange (subject: id_token) for service-account
     IdP-->>A: service account credentials (username / password)
-    A->>M: T3 Tool call (HTTP Basic auth)
-    M-->>A: Validated response
+    A->>M: T3 GET /v1/inventory (HTTP Basic auth)
+    M-->>A: JSON response (credentials matched)
     A-->>U: Answer rendered in the agent UI`,
   },
 
@@ -364,7 +364,7 @@ export const ARCHITECTURE = {
 
   'nhi-secrets': {
     summary:
-      'The NHI counterpart to HI - Secrets. There is no user and no browser: a headless service app authenticates with client_credentials (private_key_jwt) and hands its access token to the agent. The agent exchanges that service token at the Okta org server for a vaulted secret held in Okta Privileged Access, exactly as the HI flow exchanges the user’s ID token. The returned username/password are presented to the inventory MCP as HTTP Basic credentials. The only difference from HI - Secrets is the first step: a service app token instead of a user login.',
+      'The NHI counterpart to HI - Secrets. There is no user and no browser: a headless service app authenticates with client_credentials (private_key_jwt) and hands its access token to the agent. The agent exchanges that service token at the Okta org server for a vaulted secret held in Okta Privileged Access, exactly as the HI flow exchanges the user’s ID token. The returned username/password are presented to the Inventory REST API as HTTP Basic credentials. The only difference from HI - Secrets is the first step: a service app token instead of a user login.',
     steps: [
       {
         id: 'T1',
@@ -382,10 +382,10 @@ export const ARCHITECTURE = {
       },
       {
         id: 'T3',
-        title: 'MCP Tool Call (HTTP Basic)',
+        title: 'API Call (HTTP Basic)',
         from: 'Agent',
-        to: 'Inventory MCP',
-        description: 'The retrieved username/password are sent as HTTP Basic credentials — no bearer token, no signature to verify, just a direct credential match.',
+        to: 'Inventory API',
+        description: 'GET /api/inventory/v1/inventory (or /v1/shipments) with the retrieved username/password as HTTP Basic credentials — no bearer token, no signature to verify, just a direct credential match at the API.',
       },
     ],
     diagram: `sequenceDiagram
@@ -394,7 +394,7 @@ export const ARCHITECTURE = {
     participant SAuth as Service Auth Server
     participant A as Agent (own client_id + key)
     participant Org as Okta Org Server (OPA vault)
-    participant M as Inventory MCP
+    participant M as Inventory API
 
     Note over S,A: No user and no browser anywhere in this flow
     Sch->>S: Autonomous run starts
@@ -403,14 +403,14 @@ export const ARCHITECTURE = {
     S->>A: Hand the service access_token to the agent
     A->>Org: T2 Token Exchange (subject: service access_token) for vaulted-secret
     Org-->>A: vaulted secret (username / password)
-    A->>M: T3 Tool call (HTTP Basic auth)
-    M-->>A: Validated response
+    A->>M: T3 GET /v1/inventory (HTTP Basic auth)
+    M-->>A: JSON response (credentials matched)
     A-->>Sch: Result reported back to the run`,
   },
 
   'nhi-service-account': {
     summary:
-      'The NHI counterpart to HI - Service Accounts. A headless service app authenticates with client_credentials (private_key_jwt) and hands its access token to the agent, which exchanges it at the Okta org server for a managed service-account username/password from Okta Privileged Access. The agent then calls the inventory MCP with those credentials over HTTP Basic. Same chain as the HI flow, but started by a service app instead of a user login.',
+      'The NHI counterpart to HI - Service Accounts. A headless service app authenticates with client_credentials (private_key_jwt) and hands its access token to the agent, which exchanges it at the Okta org server for a managed service-account username/password from Okta Privileged Access. The agent then calls the Inventory REST API with those credentials over HTTP Basic. Same chain as the HI flow, but started by a service app instead of a user login.',
     steps: [
       {
         id: 'T1',
@@ -428,10 +428,10 @@ export const ARCHITECTURE = {
       },
       {
         id: 'T3',
-        title: 'MCP Tool Call (HTTP Basic)',
+        title: 'API Call (HTTP Basic)',
         from: 'Agent',
-        to: 'Inventory MCP',
-        description: 'The retrieved service-account username/password are sent as HTTP Basic credentials.',
+        to: 'Inventory API',
+        description: 'GET /api/inventory/v1/inventory (or /v1/shipments) with the retrieved service-account username/password as HTTP Basic credentials.',
       },
     ],
     diagram: `sequenceDiagram
@@ -440,7 +440,7 @@ export const ARCHITECTURE = {
     participant SAuth as Service Auth Server
     participant A as Agent (own client_id + key)
     participant Org as Okta Org Server (OPA vault)
-    participant M as Inventory MCP
+    participant M as Inventory API
 
     Note over S,A: No user and no browser anywhere in this flow
     Sch->>S: Autonomous run starts
@@ -449,8 +449,8 @@ export const ARCHITECTURE = {
     S->>A: Hand the service access_token to the agent
     A->>Org: T2 Token Exchange (subject: service access_token) for service-account
     Org-->>A: service account credentials (username / password)
-    A->>M: T3 Tool call (HTTP Basic auth)
-    M-->>A: Validated response
+    A->>M: T3 GET /v1/inventory (HTTP Basic auth)
+    M-->>A: JSON response (credentials matched)
     A-->>Sch: Result reported back to the run`,
   },
 
@@ -636,6 +636,156 @@ export const ARCHITECTURE = {
     FinAuth-->>A2: Finance Access Token
     A2->>FM: T6 Tool call (Bearer Access Token)
     FM-->>A2: Validated response
+    A2-->>A1: Result returned to Agent 1
+    A1-->>U: Answer rendered in the agent UI`,
+  },
+
+  'hi-a2a-secrets': {
+    summary:
+      'The first half is HI - A2A unchanged: the user signs into Agent 1 (Inventory), which mints an id-JAG at the Org authorization server for Agent 2 (Finance) and redeems it at Agent 2’s auth server for a token it hands to Agent 2. The resource at the end is different. Instead of a Finance MCP that validates bearer tokens, Agent 2 has to reach a Finance REST API that only understands a username and password. So Agent 2 exchanges the Agent1→Agent2 token at the Okta org token endpoint for a vaulted secret held in Okta Privileged Access, signed with its own key, and calls the API with HTTP Basic. The user context travels in the delegated token’s sub, so Okta Privileged Access can decide per user and per agent whether the credential is released, and the password never lives in either agent.',
+    steps: [
+      {
+        id: 'T0',
+        title: 'Authorization Request',
+        from: 'User (browser)',
+        to: 'Org Auth Server',
+        description: 'Agent 1 redirects the browser to /authorize with the A2A flow’s own client registration, PKCE (S256), state, nonce and a resource indicator naming the Inventory Agent — identical to HI - A2A’s T0.',
+      },
+      {
+        id: 'T1',
+        title: 'User Login',
+        from: 'Agent 1 (Inventory)',
+        to: 'Org Auth Server',
+        description: 'Agent 1 redeems the T0 code at /a2a/callback; the user’s access_token is stored in Agent 1’s session — identical to HI - A2A’s T1.',
+      },
+      {
+        id: 'T2',
+        title: 'ID-JAG Request for Agent 2',
+        from: 'Agent 1 (Inventory)',
+        to: 'Org Auth Server',
+        description: 'subject_token = the user’s A2A access_token from T1, requested_token_type = id-JAG, audience = Agent 2’s auth server. Signed as Agent 1.',
+      },
+      {
+        id: 'T3',
+        title: 'Access Token Request',
+        from: 'Agent 1 (Inventory)',
+        to: 'Agent 2 Auth Server',
+        description: 'JWT-Bearer grant redeeming the id-JAG from T2, authenticated as Agent 1. Agent 1 hands this token to Agent 2 as its delegated credential.',
+      },
+      {
+        id: 'T4',
+        title: 'Retrieve Vaulted Secret',
+        from: 'Agent 2 (Finance)',
+        to: 'Okta Org Server',
+        description: 'Token-exchange: subject_token = the Agent1→Agent2 token from T3, subject_token_type = access_token, requested_token_type = vaulted-secret, resource = the Okta Privileged Access ORN (A2A_SECRETS_RESOURCE (else SECRETS_RESOURCE)). Signed as Agent 2 (private_key_jwt). Must hit the ORG token endpoint, and Agent 2’s app must be allowed on the credential in Okta Privileged Access.',
+      },
+      {
+        id: 'T5',
+        title: 'API Call (HTTP Basic)',
+        from: 'Agent 2 (Finance)',
+        to: 'Finance API',
+        description: 'GET /api/finance/v1/arr (or /v1/payments) with the retrieved username/password as HTTP Basic credentials. No bearer token and no signature to verify: the API only checks the password.',
+      },
+    ],
+    diagram: `sequenceDiagram
+    participant U as User (browser)
+    participant A1 as Agent 1 (Inventory)
+    participant Org as Okta Org Server (OPA vault)
+    participant A2Auth as Agent 2 Auth Server
+    participant A2 as Agent 2 (Finance)
+    participant FM as Finance API
+
+    U->>A1: Open Agent 1, start the flow
+    A1-->>U: Redirect to Okta /authorize (A2A client + resource param)
+    U->>Org: T0 GET /authorize, then authenticate
+    Org-->>U: T0 302 to agent /a2a/callback with code
+    U->>A1: GET /a2a/callback with code
+    A1->>Org: T1 POST /token (code + client_secret)
+    Org-->>A1: user access_token (held in Agent 1's session)
+    A1->>Org: T2 id-JAG for Agent 2 (subject: user access_token)
+    Org-->>A1: id-JAG
+    A1->>A2Auth: T3 JWT-Bearer (assertion: id-JAG)
+    A2Auth-->>A1: Agent1-to-Agent2 token
+    A1->>A2: Delegate the task, passing the Agent1-to-Agent2 token
+    A2->>Org: T4 Token Exchange (subject: Agent1-to-Agent2 token) for vaulted-secret
+    Org-->>A2: vaulted secret (username / password)
+    A2->>FM: T5 GET /v1/arr (HTTP Basic auth)
+    FM-->>A2: JSON response (credentials matched)
+    A2-->>A1: Result returned to Agent 1
+    A1-->>U: Answer rendered in the agent UI`,
+  },
+
+  'hi-a2a-service-account': {
+    summary:
+      'The first half is HI - A2A unchanged: the user signs into Agent 1 (Inventory), which mints an id-JAG at the Org authorization server for Agent 2 (Finance) and redeems it at Agent 2’s auth server for a token it hands to Agent 2. The resource at the end is different. Instead of a Finance MCP that validates bearer tokens, Agent 2 has to reach a Finance REST API that only understands a username and password. So Agent 2 exchanges the Agent1→Agent2 token at the Okta org token endpoint for a managed service-account username/password held in Okta Privileged Access, signed with its own key, and calls the API with HTTP Basic. The user context travels in the delegated token’s sub, so Okta Privileged Access can decide per user and per agent whether the credential is released, and the password never lives in either agent.',
+    steps: [
+      {
+        id: 'T0',
+        title: 'Authorization Request',
+        from: 'User (browser)',
+        to: 'Org Auth Server',
+        description: 'Agent 1 redirects the browser to /authorize with the A2A flow’s own client registration, PKCE (S256), state, nonce and a resource indicator naming the Inventory Agent — identical to HI - A2A’s T0.',
+      },
+      {
+        id: 'T1',
+        title: 'User Login',
+        from: 'Agent 1 (Inventory)',
+        to: 'Org Auth Server',
+        description: 'Agent 1 redeems the T0 code at /a2a/callback; the user’s access_token is stored in Agent 1’s session — identical to HI - A2A’s T1.',
+      },
+      {
+        id: 'T2',
+        title: 'ID-JAG Request for Agent 2',
+        from: 'Agent 1 (Inventory)',
+        to: 'Org Auth Server',
+        description: 'subject_token = the user’s A2A access_token from T1, requested_token_type = id-JAG, audience = Agent 2’s auth server. Signed as Agent 1.',
+      },
+      {
+        id: 'T3',
+        title: 'Access Token Request',
+        from: 'Agent 1 (Inventory)',
+        to: 'Agent 2 Auth Server',
+        description: 'JWT-Bearer grant redeeming the id-JAG from T2, authenticated as Agent 1. Agent 1 hands this token to Agent 2 as its delegated credential.',
+      },
+      {
+        id: 'T4',
+        title: 'Retrieve Service Account',
+        from: 'Agent 2 (Finance)',
+        to: 'Okta Org Server',
+        description: 'Token-exchange: subject_token = the Agent1→Agent2 token from T3, subject_token_type = access_token, requested_token_type = service-account, resource = the Okta Privileged Access ORN (A2A_SERVICE_ACCOUNT_RESOURCE (else SERVICE_ACCOUNT_RESOURCE)). Signed as Agent 2 (private_key_jwt). Must hit the ORG token endpoint, and Agent 2’s app must be allowed on the credential in Okta Privileged Access.',
+      },
+      {
+        id: 'T5',
+        title: 'API Call (HTTP Basic)',
+        from: 'Agent 2 (Finance)',
+        to: 'Finance API',
+        description: 'GET /api/finance/v1/arr (or /v1/payments) with the retrieved username/password as HTTP Basic credentials. No bearer token and no signature to verify: the API only checks the password.',
+      },
+    ],
+    diagram: `sequenceDiagram
+    participant U as User (browser)
+    participant A1 as Agent 1 (Inventory)
+    participant Org as Okta Org Server (OPA vault)
+    participant A2Auth as Agent 2 Auth Server
+    participant A2 as Agent 2 (Finance)
+    participant FM as Finance API
+
+    U->>A1: Open Agent 1, start the flow
+    A1-->>U: Redirect to Okta /authorize (A2A client + resource param)
+    U->>Org: T0 GET /authorize, then authenticate
+    Org-->>U: T0 302 to agent /a2a/callback with code
+    U->>A1: GET /a2a/callback with code
+    A1->>Org: T1 POST /token (code + client_secret)
+    Org-->>A1: user access_token (held in Agent 1's session)
+    A1->>Org: T2 id-JAG for Agent 2 (subject: user access_token)
+    Org-->>A1: id-JAG
+    A1->>A2Auth: T3 JWT-Bearer (assertion: id-JAG)
+    A2Auth-->>A1: Agent1-to-Agent2 token
+    A1->>A2: Delegate the task, passing the Agent1-to-Agent2 token
+    A2->>Org: T4 Token Exchange (subject: Agent1-to-Agent2 token) for service-account
+    Org-->>A2: service account credentials (username / password)
+    A2->>FM: T5 GET /v1/arr (HTTP Basic auth)
+    FM-->>A2: JSON response (credentials matched)
     A2-->>A1: Result returned to Agent 1
     A1-->>U: Answer rendered in the agent UI`,
   },

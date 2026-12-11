@@ -22,6 +22,8 @@ export const POS = {
   'secrets-atlassian-token': SVC_POS,
   'hi-a2a': A2A_POS,
   'nhi-a2a': A2A_POS,
+  'hi-a2a-secrets': A2A_POS,
+  'hi-a2a-service-account': A2A_POS,
   'sts-github': STS_POS,
   'sts-atlassian': STS_POS,
   'agent-gateway': { U: [0, 0], A: [1, 1], AS: [2, 0], GW: [3, 1], B: [3, 2] },
@@ -37,6 +39,8 @@ export const POS = {
 const LABELS = {
   'agent-gateway': { T1: 'discover', T3: 'metadata', T4: 'sign-in link', T5: 'token', T6: 'MCP calls' },
   'hi-a2a': { T0: 'sign in' },
+  'hi-a2a-secrets': { T0: 'sign in', T5: 'API call' },
+  'hi-a2a-service-account': { T0: 'sign in', T5: 'API call' },
   'hi-saml': { T1: 'SAML sign-in to agent' },
   'sts-atlassian': { T3: 'initialize' },
   'sts-github': { T3: 'read / open PR' },
@@ -44,6 +48,10 @@ const LABELS = {
   'secrets-atlassian': { T4: 'read board' },
   'secrets-atlassian-token': { T3: 'read board' },
   'xaa-gcp': { T5: 'query as the user' },
+  secrets: { T3: 'API call' },
+  'service-account': { T3: 'API call' },
+  'nhi-secrets': { T3: 'API call' },
+  'nhi-service-account': { T3: 'API call' },
 };
 
 const clip = (s, n = 18) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);

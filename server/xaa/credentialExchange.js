@@ -35,11 +35,13 @@ async function requestVaultedCredential({ flowCfg, requestedTokenType, credentia
   const tokenUrl = ov.tokenUrl ?? flowCfg.tokenUrl;
   const resource = ov.resource ?? flowCfg.resource;
 
+  // The calling agent signs the client assertion: the main agent by default, Agent 2 in A2A.
+  const signer = step.signer || config.agent;
   const clientAssertion = await buildClientAssertion({
-    clientId: ov.clientId ?? config.agent.clientId,
+    clientId: ov.clientId ?? signer.clientId,
     audience: ov.assertionAudience ?? flowCfg.assertionAudience,
-    kid: ov.kid ?? config.agent.kid,
-    privateKeyFile: ov.privateKeyFile ?? config.agent.privateKeyFile,
+    kid: ov.kid ?? signer.kid,
+    privateKeyFile: ov.privateKeyFile ?? signer.privateKeyFile,
     privateKeyPem: ov.privateKeyPem,
   });
 
@@ -54,7 +56,7 @@ async function requestVaultedCredential({ flowCfg, requestedTokenType, credentia
   };
 
   const { captured, responseBody, ok } = await captureFormPost(
-    { id: 'T2', title: step.title, badge: step.badge, from: 'Agent', to: 'Okta Org Server' },
+    { id: step.id || 'T2', title: step.title, badge: step.badge, from: step.from || 'Agent', to: 'Okta Org Server' },
     tokenUrl,
     {},
     bodyParams
@@ -150,6 +152,31 @@ export function requestNhiServiceAccount(serviceToken, ov = {}) {
       subjectTokenType: config.nhiServiceAccount.subjectTokenType,
       title: 'Retrieve Service Account',
       badge: 'Service Account',
+    },
+    ov,
+  });
+}
+
+/**
+ * T4 (HI · A2A · Secrets / Service Account) — Agent 2 (Finance) exchanges the Agent1→Agent2
+ * access token it was handed (T3) at the ORG token endpoint for vaulted credentials, signed
+ * with Agent 2's own key. The user context rides along in that token's sub.
+ */
+export function requestA2aCredential(kind, agent1ToAgent2Token, ov = {}) {
+  const isSecret = kind === 'secret';
+  const flowCfg = isSecret ? config.a2aSecrets : config.a2aServiceAccount;
+  return requestVaultedCredential({
+    flowCfg,
+    requestedTokenType: isSecret ? TOKEN_TYPE_VAULTED_SECRET : TOKEN_TYPE_SERVICE_ACCOUNT,
+    credentialField: isSecret ? 'vaulted_secret' : 'service_account',
+    step: {
+      id: 'T4',
+      from: 'Agent 2 (Finance)',
+      idToken: agent1ToAgent2Token,
+      subjectTokenType: flowCfg.subjectTokenType,
+      signer: config.a2a.financeAgent,
+      title: isSecret ? 'Retrieve Vaulted Secret' : 'Retrieve Service Account',
+      badge: isSecret ? 'Secret' : 'Service Account',
     },
     ov,
   });

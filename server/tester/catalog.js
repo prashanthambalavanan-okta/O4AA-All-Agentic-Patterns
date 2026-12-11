@@ -9,6 +9,7 @@ import { config } from '../config.js';
 import { getAgent, signingKid } from '../xaa/authPatternFlow.js';
 import { getAtlassianCredentials } from '../xaa/atlassianDcr.js';
 import { listToolDefs } from '../mcp/inventoryServer.js';
+import { inventoryApiUrl } from '../xaa/mcpStep.js';
 import { TOKEN_TYPES } from './steps.js';
 
 // ── field builders ──
@@ -222,17 +223,53 @@ function mcp({ id, from = 'Agent', to = 'Inventory MCP', tokenBind, authScheme =
   };
 }
 
+/** T3 of the Secrets / Service Account flows: the Inventory REST API with the vaulted creds as HTTP Basic. */
+const apiPreset = (value, label, tool) => ({ value, label, apply: { method: 'GET', url: inventoryApiUrl(tool), body: '' } });
+function inventoryApiT3() {
+  return http({
+    id: 'T3',
+    title: 'API Call (HTTP Basic)',
+    badge: 'API',
+    to: 'Inventory API',
+    authScheme: 'basic',
+    userBind: ['T2.cred.username'],
+    passBind: ['T2.cred.password'],
+    presets: [
+      apiPreset('inventory', 'GET /v1/inventory (inventory details)', 'get_inventory_details'),
+      apiPreset('shipments', 'GET /v1/shipments (last 5 shipments)', 'get_last_5_shipments'),
+    ],
+  });
+}
+
+/** T5 of the HI · A2A · Secrets / Service Account flows: Agent 2 → Finance API over HTTP Basic. */
+function financeApiT5() {
+  const step = http({
+    id: 'T5',
+    title: 'API Call (HTTP Basic)',
+    badge: 'API',
+    to: 'Finance API',
+    authScheme: 'basic',
+    userBind: ['T4.cred.username'],
+    passBind: ['T4.cred.password'],
+    presets: [
+      apiPreset('arr', 'GET /v1/arr (customer ARR)', 'get_customer_arr'),
+      apiPreset('payments', 'GET /v1/payments (customer payments)', 'get_customer_payment_details'),
+    ],
+  });
+  return { ...step, from: 'Agent 2 (Finance)' };
+}
+
 /** Final hop to any HTTP API. `presets` fill method/url/body in one click. */
-function http({ id, title, badge, to, tokenBind, presets, headers = '', cloudId }) {
+function http({ id, title, badge, to, tokenBind, presets, headers = '', cloudId, authScheme = 'bearer', userBind, passBind }) {
   const first = presets[0].apply;
   const fields = [
     select('preset', 'Preset', presets.map((p) => ({ value: p.value, label: p.label, apply: p.apply })), presets[0].value),
     select('method', 'Method', ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => ({ value: m, label: m })), first.method),
     text('url', 'URL', first.url, { help: '{cloudId} is resolved from the Cloud ID field (site UUID, site name, or blank = first site).' }),
-    authSchemeField('bearer'),
+    authSchemeField(authScheme),
     area('token', 'Access token', '', { bind: tokenBind, rows: 3, showIf: { authScheme: 'bearer' } }),
-    text('username', 'Username', '', { showIf: { authScheme: 'basic' } }),
-    text('password', 'Password', '', { showIf: { authScheme: 'basic' }, secret: true }),
+    text('username', 'Username', '', { bind: userBind, showIf: { authScheme: 'basic' } }),
+    text('password', 'Password', '', { bind: passBind, showIf: { authScheme: 'basic' }, secret: true }),
     area('headers', 'Extra headers (Header: value per line)', headers, { rows: 2 }),
     area('body', 'JSON body (non-GET)', first.body ?? '', { rows: 5 }),
   ];
@@ -415,14 +452,15 @@ const a2aChain = (t1, subjectTokenType) => {
   ];
 };
 
-const vaultedSecretT2 = ({ title, badge, flowCfg, requested, subjectBind, subjectTokenType }) =>
+const vaultedSecretT2 = ({ id = 'T2', from = 'Agent', auth, title, badge, flowCfg, requested, subjectBind, subjectTokenType }) =>
   tokenExchange({
-    id: 'T2',
+    id,
     title,
     badge,
+    from,
     to: 'Okta Org Server',
     tokenUrl: flowCfg.tokenUrl,
-    auth: agentAuth(),
+    auth: auth || agentAuth(),
     subjectBind,
     subjectTokenType,
     requestedTokenType: requested,
@@ -558,7 +596,7 @@ export async function flowSteps(flow) {
           subjectBind: ['T1.token'],
           subjectTokenType: TOKEN_TYPES.id_token,
         }),
-        mcp({ id: 'T3', authScheme: 'basic', userBind: ['T2.cred.username'], passBind: ['T2.cred.password'], tool: INVENTORY_TOOLS[0] }),
+        inventoryApiT3(),
       ];
     }
     case 'nhi-secrets':
@@ -575,7 +613,7 @@ export async function flowSteps(flow) {
           subjectBind: ['T1.access_token'],
           subjectTokenType: cfg.subjectTokenType,
         }),
-        mcp({ id: 'T3', authScheme: 'basic', userBind: ['T2.cred.username'], passBind: ['T2.cred.password'], tool: INVENTORY_TOOLS[0] }),
+        inventoryApiT3(),
       ];
     }
     case 'secrets-atlassian': {
@@ -645,6 +683,28 @@ export async function flowSteps(flow) {
       return a2aChain(SUBJECTS.a2a(), TOKEN_TYPES.access_token);
     case 'nhi-a2a':
       return a2aChain(serviceT1(config.a2a.service), TOKEN_TYPES.access_token);
+    case 'hi-a2a-secrets':
+    case 'hi-a2a-service-account': {
+      // Same T1–T3 as HI - A2A; then Agent 2 swaps the Agent1→Agent2 token for vaulted creds.
+      const isSecret = flow === 'hi-a2a-secrets';
+      const cfg = isSecret ? config.a2aSecrets : config.a2aServiceAccount;
+      const fin = config.a2a.financeAgent;
+      return [
+        ...a2aChain(SUBJECTS.a2a(), TOKEN_TYPES.access_token).slice(0, 3),
+        vaultedSecretT2({
+          id: 'T4',
+          from: 'Agent 2 (Finance)',
+          auth: authFrom({ clientId: fin.clientId, kid: fin.kid, privateKeyFile: fin.privateKeyFile }),
+          title: isSecret ? 'Retrieve Vaulted Secret' : 'Retrieve Service Account',
+          badge: isSecret ? 'Secret' : 'Service Account',
+          flowCfg: cfg,
+          requested: isSecret ? TOKEN_TYPES.vaulted_secret : TOKEN_TYPES.service_account,
+          subjectBind: ['T3.access_token'],
+          subjectTokenType: cfg.subjectTokenType,
+        }),
+        financeApiT5(),
+      ];
+    }
     case 'sts-github': {
       const gh = config.github;
       const repoUrl = `${gh.apiBaseUrl}/repos/${gh.owner || '<owner>'}/${gh.repo || '<repo>'}/pulls`;

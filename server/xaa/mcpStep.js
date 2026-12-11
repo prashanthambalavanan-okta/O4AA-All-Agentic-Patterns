@@ -1,5 +1,6 @@
 import { config } from '../config.js';
 import { decodeJwt } from '../util/jwt.js';
+import { API_ROUTES } from '../routes/inventoryApi.js';
 
 // The MCP tool-call step builders and answer summarizer, shared by the chat route
 // (/api/ask) and the step-by-step runner (/api/runner) so both render the final hop
@@ -85,6 +86,55 @@ export function buildBasicMcpStep(toolName, creds, result, ok) {
     response: { status, headers: { 'Content-Type': 'application/json' }, body },
     token: null,
     code: `# MCP tools/call with HTTP Basic auth (creds from the secret/service account)\ncurl -X POST '<mcp-endpoint>/tools/call' \\\n  -u '${creds?.username || '<username>'}:<password>' \\\n  -H 'Content-Type: application/json' \\\n  -d '${JSON.stringify({ name: toolName, arguments: {} })}'`,
+  };
+}
+
+// Final hop of the Secrets / Service Account flows: a real HTTP call to the demo REST API
+// (server/routes/inventoryApi.js) with the retrieved credentials as HTTP Basic. The API
+// itself checks the pair, so a wrong secret comes back as a genuine 401.
+//   single agent — T3, Agent → Inventory API
+//   A2A          — T5, Agent 2 (Finance) → Finance API
+const routeOf = (toolName) => API_ROUTES[toolName] || API_ROUTES.get_inventory_details;
+
+export function inventoryApiUrl(toolName, { internal = false } = {}) {
+  const { path } = routeOf(toolName);
+  // The agent and the API share this process, so the request goes over loopback; the step
+  // shows the public URL the API is reachable at.
+  return internal ? `http://127.0.0.1:${config.port}${path}` : `${config.appBaseUrl.replace(/\/$/, '')}${path}`;
+}
+
+export async function callInventoryApi(toolName, creds) {
+  const auth = Buffer.from(`${creds?.username || ''}:${creds?.password || ''}`).toString('base64');
+  const res = await fetch(inventoryApiUrl(toolName, { internal: true }), {
+    headers: { Accept: 'application/json', Authorization: `Basic ${auth}` },
+  });
+  const text = await res.text();
+  let body;
+  try { body = JSON.parse(text); } catch { body = text; }
+  return { status: res.status, ok: res.ok, body };
+}
+
+export function buildApiStep(toolName, creds, call, { id = 'T3', from = 'Agent' } = {}) {
+  const masked = '•'.repeat(Math.max(4, (creds?.password || '').length));
+  const encoded = Buffer.from(`${creds?.username || ''}:${masked}`).toString('base64');
+  const url = inventoryApiUrl(toolName);
+  const { path, api } = routeOf(toolName);
+  return {
+    id,
+    title: `API Call · GET ${path.replace(/^\/api\/[a-z]+/, '')}`,
+    badge: 'API',
+    from,
+    to: api,
+    ok: call.ok,
+    request: {
+      method: 'GET',
+      url,
+      headers: { Accept: 'application/json', Authorization: `Basic ${encoded}` },
+      body: '',
+    },
+    response: { status: call.status, headers: { 'Content-Type': 'application/json' }, body: call.body },
+    token: null,
+    code: `# REST call with HTTP Basic auth (creds from the secret / service account)\ncurl '${url}' \\\n  -u '${creds?.username || '<username>'}:<password>' \\\n  -H 'Accept: application/json'`,
   };
 }
 

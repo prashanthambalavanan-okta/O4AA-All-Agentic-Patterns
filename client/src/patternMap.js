@@ -106,17 +106,17 @@ const HI_BANDS = {
   ],
   a2a: [
     group('MCP', 'none', [
-      mech('sts', 'available', [leaf('GitHub', 'none'), leaf('Slack', 'none'), leaf('Atlassian', 'live')]),
-      mech('xaa3p', 'available', [leaf('Atlassian', 'live'), leaf('Datadog', 'none')]),
+      mech('sts', 'available', [leaf('GitHub', 'none'), leaf('Slack', 'none'), leaf('Atlassian', 'none')]),
+      mech('xaa3p', 'available', [leaf('Atlassian', 'none'), leaf('Datadog', 'none')]),
       mech('xaa1p', 'live', [leaf(SELF_HOSTED, 'live', ['hi-a2a'])]),
     ]),
-    group('API', 'none', [mech('secrets', 'live'), mech('sa', 'live'), mech('bearer', 'available')]),
+    group('API', 'none', [mech('secrets', 'live', null, ['hi-a2a-secrets']), mech('sa', 'live', null, ['hi-a2a-service-account']), mech('bearer', 'available')]),
   ],
   gateway: [
     group('MCP', 'none', [
       mech('sts', 'live', [leaf('GitHub', 'none'), leaf('Slack', 'none'), leaf('Atlassian', 'live', ['agent-gateway', 'agent-gateway-xaa'])]),
-      mech('xaa3p', 'available', [leaf('Atlassian', 'live'), leaf('Datadog', 'none')]),
-      mech('xaa1p', 'available', [leaf(SELF_HOSTED, 'live')]),
+      mech('xaa3p', 'available', [leaf('Atlassian', 'none'), leaf('Datadog', 'none')]),
+      mech('xaa1p', 'available', [leaf(SELF_HOSTED, 'none')]),
     ]),
     group('API', 'roadmap', [mech('secrets', 'roadmap'), mech('sa', 'roadmap'), mech('bearer', 'roadmap')]),
   ],

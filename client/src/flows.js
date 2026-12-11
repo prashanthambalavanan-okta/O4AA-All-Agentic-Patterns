@@ -41,9 +41,9 @@ export const FLOWS = {
   secrets: {
     id: 'secrets',
     name: 'HI - Secrets',
-    tagline: 'Agent → Vaulted Secret → Protected MCP',
+    tagline: 'Agent → Vaulted Secret → Protected API',
     description:
-      'Exchange the user’s ID token for a vaulted secret from Okta Privileged Access, then call the inventory MCP using HTTP Basic authentication with the retrieved credentials.',
+      'Exchange the user’s ID token for a vaulted secret from Okta Privileged Access, then call the Inventory REST API using HTTP Basic authentication with the retrieved credentials.',
     accent: '#3b82f6',
     suggestions: INVENTORY_SUGGESTIONS,
   },
@@ -96,18 +96,18 @@ export const FLOWS = {
   'service-account': {
     id: 'service-account',
     name: 'HI - Service Accounts',
-    tagline: 'Agent → Service Account Creds → Protected MCP',
+    tagline: 'Agent → Service Account Creds → Protected API',
     description:
-      'Exchange the user’s ID token for a service account username/password, then call the inventory MCP using HTTP Basic authentication with those credentials.',
+      'Exchange the user’s ID token for a service account username/password, then call the Inventory REST API using HTTP Basic authentication with those credentials.',
     accent: '#a855f7',
     suggestions: INVENTORY_SUGGESTIONS,
   },
   'nhi-secrets': {
     id: 'nhi-secrets',
     name: 'NHI - Secrets',
-    tagline: 'Service App → Agent → Vaulted Secret → Protected MCP',
+    tagline: 'Service App → Agent → Vaulted Secret → Protected API',
     description:
-      'A service app gets a client_credentials token, the agent exchanges that service token for a vaulted secret from Okta Privileged Access, then calls the inventory MCP using HTTP Basic authentication with the retrieved credentials.',
+      'A service app gets a client_credentials token, the agent exchanges that service token for a vaulted secret from Okta Privileged Access, then calls the Inventory REST API using HTTP Basic authentication with the retrieved credentials.',
     accent: '#2563eb',
     // No user-login step — this flow runs on the service identity.
     prependLogin: false,
@@ -127,9 +127,9 @@ export const FLOWS = {
   'nhi-service-account': {
     id: 'nhi-service-account',
     name: 'NHI - Service Accounts',
-    tagline: 'Service App → Agent → Service Account Creds → Protected MCP',
+    tagline: 'Service App → Agent → Service Account Creds → Protected API',
     description:
-      'A service app gets a client_credentials token, the agent exchanges that service token for a service account username/password from Okta Privileged Access, then calls the inventory MCP using HTTP Basic authentication with those credentials.',
+      'A service app gets a client_credentials token, the agent exchanges that service token for a service account username/password from Okta Privileged Access, then calls the Inventory REST API using HTTP Basic authentication with those credentials.',
     accent: '#9333ea',
     prependLogin: false,
     suggestions: INVENTORY_SUGGESTIONS,
@@ -174,6 +174,32 @@ export const FLOWS = {
     description:
       'Agent-to-agent on the user’s behalf: id-JAGs are minted at the Org auth server. The Inventory Agent gets its token, then requests an id-JAG for the Finance Agent, which gets its own access token and calls the finance MCP.',
     accent: '#0ea5e9',
+    authContext: 'a2a',
+    suggestions: [
+      { label: 'Get Customer ARR', text: 'Get customer ARR' },
+      { label: 'Get Customer Payments', text: 'Get customer payments' },
+    ],
+  },
+  'hi-a2a-secrets': {
+    id: 'hi-a2a-secrets',
+    name: 'HI - A2A - Secrets',
+    tagline: 'User → Inventory Agent → Finance Agent → Vaulted Secret → Finance API',
+    description:
+      'Agent-to-agent on the user’s behalf, ending at a password-protected API. The Inventory Agent gets a token for the Finance Agent exactly as in HI - A2A; the Finance Agent then exchanges that token for a vaulted secret from Okta Privileged Access and calls the Finance REST API with HTTP Basic.',
+    accent: '#0284c7',
+    authContext: 'a2a',
+    suggestions: [
+      { label: 'Get Customer ARR', text: 'Get customer ARR' },
+      { label: 'Get Customer Payments', text: 'Get customer payments' },
+    ],
+  },
+  'hi-a2a-service-account': {
+    id: 'hi-a2a-service-account',
+    name: 'HI - A2A - Service Accounts',
+    tagline: 'User → Inventory Agent → Finance Agent → Service Account Creds → Finance API',
+    description:
+      'Agent-to-agent on the user’s behalf, ending at a password-protected API. The Inventory Agent gets a token for the Finance Agent exactly as in HI - A2A; the Finance Agent then exchanges that token for a managed service-account username/password from Okta Privileged Access and calls the Finance REST API with HTTP Basic.',
+    accent: '#7c3aed',
     authContext: 'a2a',
     suggestions: [
       { label: 'Get Customer ARR', text: 'Get customer ARR' },

@@ -11,6 +11,7 @@ import xaaAtlassianRouter from './routes/xaaAtlassian.js';
 import agentGatewayRouter from './routes/agentGateway.js';
 import schedulerRouter from './routes/scheduler.js';
 import testerRouter from './routes/tester.js';
+import inventoryApiRouter from './routes/inventoryApi.js';
 import { initMcp } from './mcp/inventoryServer.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -51,6 +52,7 @@ async function main() {
   app.use('/api', agentGatewayRouter);
   app.use('/api', schedulerRouter);
   app.use('/api', testerRouter);
+  app.use('/api', inventoryApiRouter);
 
   // Serve the built client in production.
   const clientDist = path.resolve(__dirname, '..', 'client', 'dist');

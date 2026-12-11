@@ -168,7 +168,6 @@ function Legend({ identity }) {
   return (
     <div className="pm-legend">
       {keys.map((k) => <span key={k}><i className={`pm-sw st-${k}`} />{text[k]}</span>)}
-      <span><i className="pm-sw-ct">2</i>Number of runnable flows</span>
     </div>
   );
 }

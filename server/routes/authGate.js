@@ -20,6 +20,8 @@ export const FLOW_AUTH_CONTEXT = {
   'nhi-service-account': 'default',
   'client-credentials': 'default',
   'hi-a2a': 'a2a',
+  'hi-a2a-secrets': 'a2a',
+  'hi-a2a-service-account': 'a2a',
   'nhi-a2a': 'a2a-or-default',
   'sts-github': 'default',
   'sts-atlassian': 'default',
@@ -38,7 +40,7 @@ export const FLOW_AUTH_CONTEXT = {
 // body to respond with (always paired with a 401 by the caller).
 export function requireFlowAuth(flow, req) {
   // A2A flows use the A2A login context; other user flows use the regular login.
-  if (flow === 'hi-a2a') {
+  if (flow === 'hi-a2a' || flow === 'hi-a2a-secrets' || flow === 'hi-a2a-service-account') {
     if (!req.session.a2aAccessToken) return { error: 'not_authenticated' };
   } else if (flow === 'nhi-a2a') {
     if (!req.session.user && !req.session.a2aUser) return { error: 'not_authenticated' };
@@ -71,6 +73,8 @@ function subjectTokenFor(flow, session) {
     case 'agent-gateway-xaa':
       return { kind: 'jwt', value: session.webappAccessToken };
     case 'hi-a2a':
+    case 'hi-a2a-secrets':
+    case 'hi-a2a-service-account':
       return { kind: 'jwt', value: session.a2aAccessToken };
     case 'hi-saml':
       return { kind: 'saml', value: session.samlAssertion };

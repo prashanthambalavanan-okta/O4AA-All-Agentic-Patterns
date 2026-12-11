@@ -13,6 +13,7 @@ import {
   requestNhiServiceAccount,
   requestAtlassianSecret,
   requestAtlassianTokenSecret,
+  requestA2aCredential,
 } from '../xaa/credentialExchange.js';
 import { requestServiceToken, requestServiceIdJag, exchangeServiceIdJag } from '../xaa/serviceFlow.js';
 import { exchangeSamlForRefreshToken, exchangeRefreshForIdJag } from '../xaa/samlFlow.js';
@@ -28,7 +29,7 @@ import { requestAtlassianToken, readScrumBoardIssues, summarizeBoardIssues, pick
 import { callMcpTool } from '../mcp/inventoryServer.js';
 import { validateAccessToken } from '../util/verifyToken.js';
 // Step builders and answer summarizer are shared with the step-by-step runner.
-import { buildMcpStep, validateBasic, buildBasicMcpStep, summarize } from '../xaa/mcpStep.js';
+import { buildMcpStep, callInventoryApi, buildApiStep, summarize } from '../xaa/mcpStep.js';
 import { routeTool, routeFinanceTool } from '../xaa/toolRouter.js';
 import { requireFlowAuth, requireValidSubjectToken } from './authGate.js';
 import { runAuthPatternFlow } from '../xaa/authPatternFlow.js';
@@ -133,6 +134,30 @@ async function runA2aChain(subjectToken, subjectTokenType, financeTool, steps) {
   return summarize(financeTool, result);
 }
 
+// HI - A2A - Secrets / Service Account: same T1–T3 as HI - A2A (user → Agent 1 → token for
+// Agent 2), then Agent 2 swaps that token for vaulted creds (T4) and calls the Finance REST
+// API with HTTP Basic (T5). No id-JAG for the final resource: the API only knows the password.
+async function runA2aCredentialFlow(kind, userAccessToken, financeTool, steps) {
+  const label = kind === 'secret' ? 'vaulted secret' : 'service account';
+  const cfg = kind === 'secret' ? config.a2aSecrets : config.a2aServiceAccount;
+  if (!cfg.resource) {
+    return `HI - A2A ${label} flow is not configured — set ${kind === 'secret' ? 'A2A_SECRETS_RESOURCE (or SECRETS_RESOURCE)' : 'A2A_SERVICE_ACCOUNT_RESOURCE (or SERVICE_ACCOUNT_RESOURCE)'}.`;
+  }
+  const t2 = await requestIdJagForInventory(userAccessToken, 'urn:ietf:params:oauth:token-type:access_token');
+  steps.push(t2.step);
+  if (!t2.ok) return 'The id-JAG request for Agent 2 failed — see step T2.';
+
+  const t3 = await exchangeForInventoryToken(t2.idJag);
+  steps.push(t3.step);
+  if (!t3.ok) return 'The Agent 2 token request failed — see step T3.';
+
+  const t4 = await requestA2aCredential(kind, t3.accessToken);
+  steps.push(t4.step);
+  if (!t4.ok) return `Agent 2's ${label} request failed — see step T4 for the error response.`;
+
+  return callApiWithCreds(financeTool, t4.creds, steps, { id: 'T5', from: 'Agent 2 (Finance)', api: 'Finance API' });
+}
+
 // HI - A2A: T1 = user login (prepended client-side) → chain with the user ACCESS token.
 async function runHiA2aFlow(userAccessToken, financeTool, steps) {
   return runA2aChain(userAccessToken, 'urn:ietf:params:oauth:token-type:access_token', financeTool, steps);
@@ -149,7 +174,19 @@ async function runNhiA2aFlow(financeTool, steps) {
   return runA2aChain(t1.token, 'urn:ietf:params:oauth:token-type:access_token', financeTool, steps);
 }
 
-// Secrets / Service Account: retrieve vaulted creds, then call the MCP with HTTP Basic auth.
+// Final hop of the Secrets / Service Account flows: GET the REST API with the retrieved
+// username/password as HTTP Basic. The API checks the pair itself.
+async function callApiWithCreds(toolName, creds, steps, opts = {}) {
+  const id = opts.id || 'T3';
+  const api = opts.api || 'Inventory API';
+  const call = await callInventoryApi(toolName, creds);
+  steps.push(buildApiStep(toolName, creds, call, { id, from: opts.from }));
+  if (call.status === 401) return `Access denied: the retrieved credentials did not match the ${api} (HTTP 401). See step ${id}.`;
+  if (!call.ok) return `The ${api} call failed (HTTP ${call.status}). See step ${id}.`;
+  return summarize(toolName, call.body);
+}
+
+// Secrets / Service Account: retrieve vaulted creds, then call the Inventory REST API with HTTP Basic auth.
 async function runCredentialFlow(flow, idToken, toolName, steps) {
   const isSecret = flow === 'secrets';
   const label = isSecret ? 'vaulted secret' : 'service account';
@@ -158,19 +195,11 @@ async function runCredentialFlow(flow, idToken, toolName, steps) {
   steps.push(t2.step);
   if (!t2.ok) return `The ${label} request failed — see step T2 for the error response.`;
 
-  const basicOk = validateBasic(t2.creds);
-  if (!basicOk) {
-    steps.push(buildBasicMcpStep(toolName, t2.creds, null, false));
-    return 'Access denied: the retrieved credentials did not match the MCP server (HTTP 401). See step T3.';
-  }
-
-  const result = await callMcpTool(toolName);
-  steps.push(buildBasicMcpStep(toolName, t2.creds, result, true));
-  return summarize(toolName, result);
+  return callApiWithCreds(toolName, t2.creds, steps);
 }
 
 // NHI · Secrets / Service Account: service client_credentials → vaulted creds (subject =
-// the service token) → MCP with HTTP Basic. Same as the HI flows minus the user login.
+// the service token) → Inventory REST API with HTTP Basic. Same as the HI flows minus the user login.
 async function runNhiCredentialFlow(flow, toolName, steps) {
   const isSecret = flow === 'nhi-secrets';
   const label = isSecret ? 'vaulted secret' : 'service account';
@@ -189,13 +218,7 @@ async function runNhiCredentialFlow(flow, toolName, steps) {
   steps.push(t2.step);
   if (!t2.ok) return `The ${label} request failed — see step T2 for the error response.`;
 
-  if (!validateBasic(t2.creds)) {
-    steps.push(buildBasicMcpStep(toolName, t2.creds, null, false));
-    return 'Access denied: the retrieved credentials did not match the MCP server (HTTP 401). See step T3.';
-  }
-  const result = await callMcpTool(toolName);
-  steps.push(buildBasicMcpStep(toolName, t2.creds, result, true));
-  return summarize(toolName, result);
+  return callApiWithCreds(toolName, t2.creds, steps);
 }
 
 // NHI · Secrets (Atlassian): service client_credentials → vaulted Atlassian client id/secret
@@ -457,6 +480,9 @@ router.post('/ask', async (req, res) => {
       answer = await runHiA2aFlow(req.session.a2aAccessToken, routeFinanceTool(question), steps);
     } else if (flow === 'nhi-a2a') {
       answer = await runNhiA2aFlow(routeFinanceTool(question), steps);
+    } else if (flow === 'hi-a2a-secrets' || flow === 'hi-a2a-service-account') {
+      const kind = flow === 'hi-a2a-secrets' ? 'secret' : 'service-account';
+      answer = await runA2aCredentialFlow(kind, req.session.a2aAccessToken, routeFinanceTool(question), steps);
     } else if (flow.startsWith('authp-')) {
       // Authentication Patterns: the agent's own login id_token → id-JAG → access token → MCP.
       const pattern = flow.slice('authp-'.length);

@@ -629,6 +629,23 @@ export const config = {
     subjectTokenType: process.env.NHI_SUBJECT_TOKEN_TYPE || 'urn:ietf:params:oauth:token-type:access_token',
   },
 
+  // HI · A2A · Secrets / Service Account: T4 is Agent 2 (Finance) exchanging the
+  // Agent1→Agent2 access token (issued by the Finance Agent auth server) at the ORG
+  // token endpoint for vaulted credentials, signed as Agent 2. The Finance Agent app
+  // must be allowed on the secret / service account in Okta Privileged Access.
+  a2aSecrets: {
+    tokenUrl: ORG_TOKEN_URL,
+    assertionAudience: ORG_TOKEN_URL,
+    resource: process.env.A2A_SECRETS_RESOURCE || process.env.SECRETS_RESOURCE,
+    subjectTokenType: process.env.A2A_OPA_SUBJECT_TOKEN_TYPE || 'urn:ietf:params:oauth:token-type:access_token',
+  },
+  a2aServiceAccount: {
+    tokenUrl: ORG_TOKEN_URL,
+    assertionAudience: ORG_TOKEN_URL,
+    resource: process.env.A2A_SERVICE_ACCOUNT_RESOURCE || process.env.SERVICE_ACCOUNT_RESOURCE,
+    subjectTokenType: process.env.A2A_OPA_SUBJECT_TOKEN_TYPE || 'urn:ietf:params:oauth:token-type:access_token',
+  },
+
   // T3 of the Secrets / Service Account flows authenticates to the MCP with HTTP
   // Basic. These are the credentials the MCP validates the presented creds against.
   mcpBasic: {
