@@ -137,13 +137,14 @@ async function runA2aChain(subjectToken, subjectTokenType, financeTool, steps) {
 // HI - A2A - Secrets / Service Account: same T1–T3 as HI - A2A (user → Agent 1 → token for
 // Agent 2), then Agent 2 swaps that token for vaulted creds (T4) and calls the Finance REST
 // API with HTTP Basic (T5). No id-JAG for the final resource: the API only knows the password.
-async function runA2aCredentialFlow(kind, userAccessToken, financeTool, steps) {
+// `subjectToken` is the user's A2A access token (HI) or the A2A service app's token (NHI).
+async function runA2aCredentialFlow(kind, subjectToken, financeTool, steps) {
   const label = kind === 'secret' ? 'vaulted secret' : 'service account';
   const cfg = kind === 'secret' ? config.a2aSecrets : config.a2aServiceAccount;
   if (!cfg.resource) {
-    return `HI - A2A ${label} flow is not configured — set ${kind === 'secret' ? 'A2A_SECRETS_RESOURCE (or SECRETS_RESOURCE)' : 'A2A_SERVICE_ACCOUNT_RESOURCE (or SERVICE_ACCOUNT_RESOURCE)'}.`;
+    return `A2A ${label} flow is not configured — set ${kind === 'secret' ? 'A2A_SECRETS_RESOURCE (or SECRETS_RESOURCE)' : 'A2A_SERVICE_ACCOUNT_RESOURCE (or SERVICE_ACCOUNT_RESOURCE)'}.`;
   }
-  const t2 = await requestIdJagForInventory(userAccessToken, 'urn:ietf:params:oauth:token-type:access_token');
+  const t2 = await requestIdJagForInventory(subjectToken, 'urn:ietf:params:oauth:token-type:access_token');
   steps.push(t2.step);
   if (!t2.ok) return 'The id-JAG request for Agent 2 failed — see step T2.';
 
@@ -156,6 +157,19 @@ async function runA2aCredentialFlow(kind, userAccessToken, financeTool, steps) {
   if (!t4.ok) return `Agent 2's ${label} request failed — see step T4 for the error response.`;
 
   return callApiWithCreds(financeTool, t4.creds, steps, { id: 'T5', from: 'Agent 2 (Finance)', api: 'Finance API' });
+}
+
+// NHI - A2A - Secrets / Service Account: T1 = A2A service app client_credentials, then the
+// same T2–T5 as the HI version (Agent 1 → token for Agent 2 → vaulted creds → Finance API).
+async function runNhiA2aCredentialFlow(flow, financeTool, steps) {
+  if (!config.a2a.service.clientId || !config.a2a.service.privateKeyFile) {
+    return 'NHI - A2A flow is not configured — set A2A_SERVICE_CLIENT_ID and A2A_SERVICE_PRIVATE_KEY_FILE in .env.a2a.';
+  }
+  const t1 = await requestServiceToken(config.a2a.service);
+  steps.push(t1.step);
+  if (!t1.ok) return 'The client_credentials request failed — see step T1.';
+  const kind = flow === 'nhi-a2a-secrets' ? 'secret' : 'service-account';
+  return runA2aCredentialFlow(kind, t1.token, financeTool, steps);
 }
 
 // HI - A2A: T1 = user login (prepended client-side) → chain with the user ACCESS token.
@@ -483,6 +497,8 @@ router.post('/ask', async (req, res) => {
     } else if (flow === 'hi-a2a-secrets' || flow === 'hi-a2a-service-account') {
       const kind = flow === 'hi-a2a-secrets' ? 'secret' : 'service-account';
       answer = await runA2aCredentialFlow(kind, req.session.a2aAccessToken, routeFinanceTool(question), steps);
+    } else if (flow === 'nhi-a2a-secrets' || flow === 'nhi-a2a-service-account') {
+      answer = await runNhiA2aCredentialFlow(flow, routeFinanceTool(question), steps);
     } else if (flow.startsWith('authp-')) {
       // Authentication Patterns: the agent's own login id_token → id-JAG → access token → MCP.
       const pattern = flow.slice('authp-'.length);
@@ -549,6 +565,6 @@ router.post('/sts/revoke', async (req, res) => {
 
 // Reused by the unauthenticated scheduler routes — both flows already run on a
 // pure service identity, so calling them outside of a user session is legitimate.
-export { runServiceFlow, runNhiA2aFlow, runAtlassianFlow, runAtlassianTokenFlow, runNhiCredentialFlow };
+export { runServiceFlow, runNhiA2aFlow, runNhiA2aCredentialFlow, runAtlassianFlow, runAtlassianTokenFlow, runNhiCredentialFlow };
 
 export default router;

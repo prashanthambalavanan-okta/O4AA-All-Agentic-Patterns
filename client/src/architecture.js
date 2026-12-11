@@ -790,6 +790,140 @@ export const ARCHITECTURE = {
     A1-->>U: Answer rendered in the agent UI`,
   },
 
+  'nhi-a2a-secrets': {
+    summary:
+      'The NHI counterpart: no user and no browser. A service app authenticates with client_credentials (private_key_jwt) and hands its token to Agent 1 (Inventory) — the same start as NHI - A2A. Agent 1 mints an id-JAG at the Org authorization server for Agent 2 (Finance) and redeems it at Agent 2’s auth server for a token it hands to Agent 2. The resource at the end is different. Instead of a Finance MCP that validates bearer tokens, Agent 2 has to reach a Finance REST API that only understands a username and password. So Agent 2 exchanges the Agent1→Agent2 token at the Okta org token endpoint for a vaulted secret held in Okta Privileged Access, signed with its own key, and calls the API with HTTP Basic. The service identity travels in the delegated token’s sub, so Okta Privileged Access decides per service and per agent whether the credential is released, and the password never lives in either agent.',
+    steps: [
+      {
+        id: 'T1',
+        title: 'Service App Token Request',
+        from: 'A2A Service App',
+        to: 'Service Auth Server',
+        description: 'private_key_jwt client_credentials grant — no user, no login redirect. The resulting access token is handed straight to Agent 1 — identical to NHI - A2A’s T1.',
+      },
+      {
+        id: 'T2',
+        title: 'ID-JAG Request for Agent 2',
+        from: 'Agent 1 (Inventory)',
+        to: 'Org Auth Server',
+        description: 'subject_token = the service app’s access_token from T1, requested_token_type = id-JAG, audience = Agent 2’s auth server. Signed as Agent 1.',
+      },
+      {
+        id: 'T3',
+        title: 'Access Token Request',
+        from: 'Agent 1 (Inventory)',
+        to: 'Agent 2 Auth Server',
+        description: 'JWT-Bearer grant redeeming the id-JAG from T2, authenticated as Agent 1. Agent 1 hands this token to Agent 2 as its delegated credential.',
+      },
+      {
+        id: 'T4',
+        title: 'Retrieve Vaulted Secret',
+        from: 'Agent 2 (Finance)',
+        to: 'Okta Org Server',
+        description: 'Token-exchange: subject_token = the Agent1→Agent2 token from T3, subject_token_type = access_token, requested_token_type = vaulted-secret, resource = the Okta Privileged Access ORN (A2A_SECRETS_RESOURCE (else SECRETS_RESOURCE)). Signed as Agent 2 (private_key_jwt). Must hit the ORG token endpoint, and Agent 2’s app must be allowed on the credential in Okta Privileged Access.',
+      },
+      {
+        id: 'T5',
+        title: 'API Call (HTTP Basic)',
+        from: 'Agent 2 (Finance)',
+        to: 'Finance API',
+        description: 'GET /api/finance/v1/arr (or /v1/payments) with the retrieved username/password as HTTP Basic credentials. No bearer token and no signature to verify: the API only checks the password.',
+      },
+    ],
+    diagram: `sequenceDiagram
+    participant Sch as Scheduler / Chat trigger
+    participant S as A2A Service App (own client_id + key)
+    participant A1 as Agent 1 (Inventory)
+    participant Org as Okta Org Server (OPA vault)
+    participant A2Auth as Agent 2 Auth Server
+    participant A2 as Agent 2 (Finance)
+    participant FM as Finance API
+
+    Note over Sch,A1: A scheduled run replaces the human login —<br/>no browser, no user in the chain
+    Sch->>S: Autonomous run starts
+    S->>Org: T1 Client Credentials (private_key_jwt)
+    Org-->>S: service access_token
+    S->>A1: Hand the service access_token to Agent 1
+    A1->>Org: T2 id-JAG for Agent 2 (subject: service access_token)
+    Org-->>A1: id-JAG
+    A1->>A2Auth: T3 JWT-Bearer (assertion: id-JAG)
+    A2Auth-->>A1: Agent1-to-Agent2 token
+    A1->>A2: Delegate the task, passing the Agent1-to-Agent2 token
+    A2->>Org: T4 Token Exchange (subject: Agent1-to-Agent2 token) for vaulted-secret
+    Org-->>A2: vaulted secret (username / password)
+    A2->>FM: T5 GET /v1/arr (HTTP Basic auth)
+    FM-->>A2: JSON response (credentials matched)
+    A2-->>A1: Result returned to Agent 1
+    A1-->>Sch: Result reported back to the run`,
+  },
+
+  'nhi-a2a-service-account': {
+    summary:
+      'The NHI counterpart: no user and no browser. A service app authenticates with client_credentials (private_key_jwt) and hands its token to Agent 1 (Inventory) — the same start as NHI - A2A. Agent 1 mints an id-JAG at the Org authorization server for Agent 2 (Finance) and redeems it at Agent 2’s auth server for a token it hands to Agent 2. The resource at the end is different. Instead of a Finance MCP that validates bearer tokens, Agent 2 has to reach a Finance REST API that only understands a username and password. So Agent 2 exchanges the Agent1→Agent2 token at the Okta org token endpoint for a managed service-account username/password held in Okta Privileged Access, signed with its own key, and calls the API with HTTP Basic. The service identity travels in the delegated token’s sub, so Okta Privileged Access decides per service and per agent whether the credential is released, and the password never lives in either agent.',
+    steps: [
+      {
+        id: 'T1',
+        title: 'Service App Token Request',
+        from: 'A2A Service App',
+        to: 'Service Auth Server',
+        description: 'private_key_jwt client_credentials grant — no user, no login redirect. The resulting access token is handed straight to Agent 1 — identical to NHI - A2A’s T1.',
+      },
+      {
+        id: 'T2',
+        title: 'ID-JAG Request for Agent 2',
+        from: 'Agent 1 (Inventory)',
+        to: 'Org Auth Server',
+        description: 'subject_token = the service app’s access_token from T1, requested_token_type = id-JAG, audience = Agent 2’s auth server. Signed as Agent 1.',
+      },
+      {
+        id: 'T3',
+        title: 'Access Token Request',
+        from: 'Agent 1 (Inventory)',
+        to: 'Agent 2 Auth Server',
+        description: 'JWT-Bearer grant redeeming the id-JAG from T2, authenticated as Agent 1. Agent 1 hands this token to Agent 2 as its delegated credential.',
+      },
+      {
+        id: 'T4',
+        title: 'Retrieve Service Account',
+        from: 'Agent 2 (Finance)',
+        to: 'Okta Org Server',
+        description: 'Token-exchange: subject_token = the Agent1→Agent2 token from T3, subject_token_type = access_token, requested_token_type = service-account, resource = the Okta Privileged Access ORN (A2A_SERVICE_ACCOUNT_RESOURCE (else SERVICE_ACCOUNT_RESOURCE)). Signed as Agent 2 (private_key_jwt). Must hit the ORG token endpoint, and Agent 2’s app must be allowed on the credential in Okta Privileged Access.',
+      },
+      {
+        id: 'T5',
+        title: 'API Call (HTTP Basic)',
+        from: 'Agent 2 (Finance)',
+        to: 'Finance API',
+        description: 'GET /api/finance/v1/arr (or /v1/payments) with the retrieved username/password as HTTP Basic credentials. No bearer token and no signature to verify: the API only checks the password.',
+      },
+    ],
+    diagram: `sequenceDiagram
+    participant Sch as Scheduler / Chat trigger
+    participant S as A2A Service App (own client_id + key)
+    participant A1 as Agent 1 (Inventory)
+    participant Org as Okta Org Server (OPA vault)
+    participant A2Auth as Agent 2 Auth Server
+    participant A2 as Agent 2 (Finance)
+    participant FM as Finance API
+
+    Note over Sch,A1: A scheduled run replaces the human login —<br/>no browser, no user in the chain
+    Sch->>S: Autonomous run starts
+    S->>Org: T1 Client Credentials (private_key_jwt)
+    Org-->>S: service access_token
+    S->>A1: Hand the service access_token to Agent 1
+    A1->>Org: T2 id-JAG for Agent 2 (subject: service access_token)
+    Org-->>A1: id-JAG
+    A1->>A2Auth: T3 JWT-Bearer (assertion: id-JAG)
+    A2Auth-->>A1: Agent1-to-Agent2 token
+    A1->>A2: Delegate the task, passing the Agent1-to-Agent2 token
+    A2->>Org: T4 Token Exchange (subject: Agent1-to-Agent2 token) for service-account
+    Org-->>A2: service account credentials (username / password)
+    A2->>FM: T5 GET /v1/arr (HTTP Basic auth)
+    FM-->>A2: JSON response (credentials matched)
+    A2-->>A1: Result returned to Agent 1
+    A1-->>Sch: Result reported back to the run`,
+  },
+
   'nhi-a2a': {
     summary:
       'The exact same six-hop chain as "HI - A2A - 1P MCP (XAA)" — same two agents, same Org authorization server, same Finance MCP — except T1 is a service app authenticating with client_credentials instead of a human logging in. A scheduled run replaces the browser: the service app gets its own access token and hands it to Agent 1, and from there the id-JAG chain is byte-for-byte the same shape. Nothing downstream of T1 knows or cares whether the subject token originated from a person or a service identity; that’s the point of the comparison.',

@@ -129,7 +129,7 @@ const nhiDirect = (flows) => [
 
 const NHI_BANDS = {
   agent: nhiDirect({ mcp: ['client-credentials'], secrets: ['nhi-secrets', 'secrets-atlassian', 'secrets-atlassian-token'], sa: ['nhi-service-account'] }),
-  a2a: nhiDirect({ mcp: ['nhi-a2a'], secrets: [], sa: [] }),
+  a2a: nhiDirect({ mcp: ['nhi-a2a'], secrets: ['nhi-a2a-secrets'], sa: ['nhi-a2a-service-account'] }),
   gateway: [
     group('MCP', 'future', [mech('sts', 'future'), mech('xaa3p', 'future'), mech('xaa1p', 'future', [leaf(SELF_HOSTED, 'future')])]),
     group('API', 'future', [mech('secrets', 'future'), mech('sa', 'future'), mech('bearer', 'future')]),

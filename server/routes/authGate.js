@@ -23,6 +23,8 @@ export const FLOW_AUTH_CONTEXT = {
   'hi-a2a-secrets': 'a2a',
   'hi-a2a-service-account': 'a2a',
   'nhi-a2a': 'a2a-or-default',
+  'nhi-a2a-secrets': 'a2a-or-default',
+  'nhi-a2a-service-account': 'a2a-or-default',
   'sts-github': 'default',
   'sts-atlassian': 'default',
   'xaa-atlassian': 'default',
@@ -42,7 +44,7 @@ export function requireFlowAuth(flow, req) {
   // A2A flows use the A2A login context; other user flows use the regular login.
   if (flow === 'hi-a2a' || flow === 'hi-a2a-secrets' || flow === 'hi-a2a-service-account') {
     if (!req.session.a2aAccessToken) return { error: 'not_authenticated' };
-  } else if (flow === 'nhi-a2a') {
+  } else if (flow === 'nhi-a2a' || flow === 'nhi-a2a-secrets' || flow === 'nhi-a2a-service-account') {
     if (!req.session.user && !req.session.a2aUser) return { error: 'not_authenticated' };
   } else if (flow === 'hi-saml') {
     if (!req.session.samlAssertion) return { error: 'not_authenticated' };
@@ -80,6 +82,8 @@ function subjectTokenFor(flow, session) {
       return { kind: 'saml', value: session.samlAssertion };
     case 'client-credentials':
     case 'nhi-a2a':
+    case 'nhi-a2a-secrets':
+    case 'nhi-a2a-service-account':
     case 'secrets-atlassian':
     case 'secrets-atlassian-token':
     case 'nhi-secrets':

@@ -684,13 +684,16 @@ export async function flowSteps(flow) {
     case 'nhi-a2a':
       return a2aChain(serviceT1(config.a2a.service), TOKEN_TYPES.access_token);
     case 'hi-a2a-secrets':
-    case 'hi-a2a-service-account': {
-      // Same T1–T3 as HI - A2A; then Agent 2 swaps the Agent1→Agent2 token for vaulted creds.
-      const isSecret = flow === 'hi-a2a-secrets';
+    case 'hi-a2a-service-account':
+    case 'nhi-a2a-secrets':
+    case 'nhi-a2a-service-account': {
+      // Same T1–T3 as HI / NHI - A2A; then Agent 2 swaps the Agent1→Agent2 token for vaulted creds.
+      const isSecret = flow.endsWith('-secrets');
+      const t1 = flow.startsWith('nhi-') ? serviceT1(config.a2a.service) : SUBJECTS.a2a();
       const cfg = isSecret ? config.a2aSecrets : config.a2aServiceAccount;
       const fin = config.a2a.financeAgent;
       return [
-        ...a2aChain(SUBJECTS.a2a(), TOKEN_TYPES.access_token).slice(0, 3),
+        ...a2aChain(t1, TOKEN_TYPES.access_token).slice(0, 3),
         vaultedSecretT2({
           id: 'T4',
           from: 'Agent 2 (Finance)',

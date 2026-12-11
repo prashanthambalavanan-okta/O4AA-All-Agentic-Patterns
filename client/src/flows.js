@@ -231,6 +231,56 @@ export const FLOWS = {
       ],
     },
   },
+  'nhi-a2a-secrets': {
+    id: 'nhi-a2a-secrets',
+    name: 'NHI - A2A - Secrets',
+    tagline: 'service app → Inventory Agent → Finance Agent → Vaulted Secret → Finance API',
+    description:
+      'Agent-to-agent with a non-human identity, ending at a password-protected API. A service app gets a token via client_credentials and the Inventory Agent gets a token for the Finance Agent, exactly as in NHI - A2A; the Finance Agent then exchanges that token for a vaulted secret from Okta Privileged Access and calls the Finance REST API with HTTP Basic.',
+    accent: '#0d9488',
+    // No user or A2A login step — this flow runs entirely on the service identity.
+    prependLogin: false,
+    suggestions: [
+      { label: 'Get Customer ARR', text: 'Get customer ARR' },
+      { label: 'Get Customer Payments', text: 'Get customer payments' },
+    ],
+    scheduler: {
+      badge: 'NHI · NO HUMAN LOGIN',
+      title: 'Scheduled Agent-to-Agent',
+      blurb:
+        'The same NHI - A2A - Secrets chain as the chat demo, kicked off by a scheduler instead of a question. This page and its endpoint are unauthenticated — the only identity on the wire is the service app’s, via client_credentials + private_key_jwt.',
+      toolLabel: 'Finance tool',
+      tools: [
+        { value: 'get_customer_arr', label: 'Customer ARR' },
+        { value: 'get_customer_payment_details', label: 'Customer Payments' },
+      ],
+    },
+  },
+  'nhi-a2a-service-account': {
+    id: 'nhi-a2a-service-account',
+    name: 'NHI - A2A - Service Accounts',
+    tagline: 'service app → Inventory Agent → Finance Agent → Service Account Creds → Finance API',
+    description:
+      'Agent-to-agent with a non-human identity, ending at a password-protected API. A service app gets a token via client_credentials and the Inventory Agent gets a token for the Finance Agent, exactly as in NHI - A2A; the Finance Agent then exchanges that token for a managed service-account username/password from Okta Privileged Access and calls the Finance REST API with HTTP Basic.',
+    accent: '#6d28d9',
+    // No user or A2A login step — this flow runs entirely on the service identity.
+    prependLogin: false,
+    suggestions: [
+      { label: 'Get Customer ARR', text: 'Get customer ARR' },
+      { label: 'Get Customer Payments', text: 'Get customer payments' },
+    ],
+    scheduler: {
+      badge: 'NHI · NO HUMAN LOGIN',
+      title: 'Scheduled Agent-to-Agent',
+      blurb:
+        'The same NHI - A2A - Service Accounts chain as the chat demo, kicked off by a scheduler instead of a question. This page and its endpoint are unauthenticated — the only identity on the wire is the service app’s, via client_credentials + private_key_jwt.',
+      toolLabel: 'Finance tool',
+      tools: [
+        { value: 'get_customer_arr', label: 'Customer ARR' },
+        { value: 'get_customer_payment_details', label: 'Customer Payments' },
+      ],
+    },
+  },
   'sts-github': {
     id: 'sts-github',
     name: 'HI - STS Broker (GitHub)',
