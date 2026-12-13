@@ -507,6 +507,12 @@ router.post('/ask', async (req, res) => {
       interaction = r.interaction;
       tools = r.tools;
       prefill = r.prefill;
+    } else if (flow === 'agent-gateway-xaa-1p') {
+      const r = await runAgentGatewayFlow(req.session, steps, parseGatewayIntent(question), 'xaa1p');
+      answer = r.answer;
+      interaction = r.interaction;
+      tools = r.tools;
+      prefill = r.prefill;
     } else if (flow === 'agent-gateway-xaa') {
       answer = (await runAgentGatewayXaaFlow(req.session.webappAccessToken, steps)).answer;
     } else if (flow === 'xaa-gcp') {

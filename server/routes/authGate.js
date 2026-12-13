@@ -37,6 +37,7 @@ export const FLOW_AUTH_CONTEXT = {
   'xaa-gcp': 'default',
   'agent-gateway': 'default',
   'agent-gateway-xaa-atlassian': 'default',
+  'agent-gateway-xaa-1p': 'default',
   'agent-gateway-xaa': 'webapp',
   // Authentication Patterns — each agent has its own login context (session.authp[pattern]).
   'authp-pkjwt': 'authp',

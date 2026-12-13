@@ -36,6 +36,7 @@ export const POS = {
   'sts-atlassian': STS_POS,
   'agent-gateway': { U: [0, 0], A: [1, 1], AS: [2, 0], GW: [3, 1], B: [3, 2] },
   'agent-gateway-xaa-atlassian': { U: [0, 0], A: [1, 1], AS: [2, 0], GW: [3, 1], B: [3, 2], AT: [2, 2] },
+  'agent-gateway-xaa-1p': { U: [0, 0], A: [1, 1], AS: [2, 0], GW: [3, 1], B: [3, 2], RS: [2, 2] },
   'agent-gateway-xaa': { U: [0, 0], W: [1, 0], L: [2, 0], A: [1, 1], O: [2, 1], G: [2, 2], GW: [0, 1] },
   'xaa-atlassian': { U: [0, 1], A: [1, 1], IdP: [2, 0], AS: [2, 2], M: [3, 1] },
   'xaa-gcp': { U: [0, 1], A: [1, 1], O: [2, 0], C: [1, 2], S: [3, 1], G: [3, 2] },
@@ -48,6 +49,7 @@ export const POS = {
 const LABELS = {
   'agent-gateway': { T1: 'discover', T3: 'metadata', T4: 'sign-in link', T5: 'token', T6: 'MCP calls' },
   'agent-gateway-xaa-atlassian': { T1: 'discover', T3: 'metadata', T4: 'sign-in link', T5: 'token', T6: 'MCP calls' },
+  'agent-gateway-xaa-1p': { T1: 'discover', T3: 'metadata', T4: 'sign-in link', T5: 'token', T6: 'MCP calls' },
   'hi-a2a': { T0: 'sign in' },
   'hi-a2a-api': { T0: 'sign in', T6: 'API call' },
   'nhi-a2a-api': { T6: 'API call' },

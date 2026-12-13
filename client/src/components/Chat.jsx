@@ -190,7 +190,7 @@ export default function Chat({ loginStep, flow, onSessionExpired, testerEnabled,
                     title={t.description || t.name}
                     onClick={() => submit(`call ${t.name}`)}
                   >
-                    {t.name}
+                    {t.label || t.name}
                   </button>
                 ))}
               </div>

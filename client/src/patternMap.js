@@ -1,5 +1,5 @@
 // The Agent Authorization Patterns map (tabs 1 and 2): one page per identity, laid out as
-// lanes L1 Who → L2 Agent → L3 Agent 2 → L4 Okta Gateway → L5 Customer API Gateway / Resources.
+// lanes L1 Who → L2 Agent → L3 Agent 2 → L4a Okta Gateway → L4b Customer API Gateway → L5 Resources.
 // Each lane-to-resources path is a "band"; each band has an MCP and an API group, each group
 // lists mechanisms, and a mechanism may list the resources it reaches.
 //
@@ -66,7 +66,7 @@ export const LANES = [
   { id: 'who', label: 'L1', title: 'Who is acting?' },
   { id: 'agent', label: 'L2', title: 'Agent' },
   { id: 'agent2', label: 'L3', title: 'Agent 2' },
-  { id: 'gateway', label: 'L4', title: 'Okta Gateway' },
+  { id: 'gateway', label: 'L4a', title: 'Okta Gateway' },
   { id: 'cgw', label: 'L4b', title: 'Customer API Gateway' },
   { id: 'type', label: 'L5a', title: 'Resource type' },
   { id: 'mech', label: 'L5b', title: 'Authorization mechanism' },
@@ -114,7 +114,7 @@ const HI_BANDS = {
   ],
   gateway: [
     group('MCP', 'none', [
-      mech('xaa1p', 'available', [leaf(SELF_HOSTED, 'none')]),
+      mech('xaa1p', 'live', [leaf(SELF_HOSTED, 'live', ['agent-gateway-xaa-1p'])]),
       mech('xaa3p', 'live', [leaf('Atlassian', 'live', ['agent-gateway-xaa-atlassian'])]),
       mech('sts', 'live', [leaf('Atlassian', 'live', ['agent-gateway', 'agent-gateway-xaa'])]),
     ]),

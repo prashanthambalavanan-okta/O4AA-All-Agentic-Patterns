@@ -521,6 +521,26 @@ export const FLOWS = {
     greeting: 'Click “List tools” to connect to the Okta Agent Gateway and see the tools it exposes.',
     placeholder: 'List tools, or: call <tool> {"arg": "value"}',
   },
+  'agent-gateway-xaa-1p': {
+    id: 'agent-gateway-xaa-1p',
+    name: 'Okta Agent Gateway · Cross-App Access (1P MCP)',
+    note: 'Agent → Agent Gateway → your own MCP (Cross-App Access to the backend)',
+    tagline: 'Agent → Okta Agent Gateway MCP URL → discovered auth → tools/list · tools/call → 1P Self Hosted MCP via Cross-App Access',
+    description:
+      'The agent knows only the gateway’s MCP URL. It discovers how to authenticate from the gateway itself (401 → protected-resource metadata → authorization server), signs the user in, then lists and calls the gateway’s tools from the chat. Behind the gateway, Okta uses Cross-App Access to get a token for your own MCP server (an id-JAG redeemed at the resource’s Okta authorization server) and calls the self-hosted Inventory MCP — the agent never sees it.',
+    accent: '#1d4ed8',
+    resourceParty: '1P',
+    // The gateway sign-in replaces the app login steps; the Tester has no step catalog for it.
+    prependLogin: false,
+    noTester: true,
+    toolChips: true,
+    suggestions: [
+      { label: 'List tools', text: 'List tools' },
+      { label: 'Re-authenticate', text: 'reset' },
+    ],
+    greeting: 'Click “List tools” to connect to the Okta Agent Gateway and see the tools it exposes.',
+    placeholder: 'List tools, or: call <tool> {"arg": "value"}',
+  },
   'agent-gateway-xaa': {
     id: 'agent-gateway-xaa',
     name: 'Okta Agent Gateway - Cross-App Access (Login as Web App)',

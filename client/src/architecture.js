@@ -1710,6 +1710,54 @@ export const ARCHITECTURE = {
     A-->>U: Answer shown in the chat`,
   },
 
+  'agent-gateway-xaa-1p': {
+    summary:
+      'The Okta Agent Gateway sits between an agent and its MCP servers. The agent is configured with a single thing: the gateway’s MCP URL. It discovers how to authenticate by following the MCP authorization spec: an unauthenticated request returns 401 with a pointer to the gateway’s protected-resource metadata, which names the authorization server, whose metadata gives the authorize and token endpoints. The agent sends the user through authorization code + PKCE (with the gateway URL as the resource indicator) and receives a gateway access token. It then speaks MCP to the gateway — initialize, tools/list, tools/call — and the chat surfaces those as function calls. This gateway reaches its backend — your own self-hosted Inventory MCP (Streamable HTTP at /mcp) — with Cross-App Access: for each tool call Okta mints an id-JAG for the user addressed to the resource’s Okta authorization server, that server redeems it (jwt-bearer) for an access token, and the gateway forwards the call with that token. The MCP validates the token like any resource server (issuer, signature, scope). No consent screen — Okta policy decides per user and per agent. That backend hop is invisible to the agent, which only ever holds the gateway token.',
+    steps: [
+      { id: 'T1', title: 'Connect to the Gateway (no token)', from: 'Agent', to: 'Okta Agent Gateway', description: 'POST initialize to the MCP URL with no Authorization header. The gateway answers 401 with WWW-Authenticate: Bearer resource_metadata="…".' },
+      { id: 'T2', title: 'Protected Resource Metadata', from: 'Agent', to: 'Okta Agent Gateway', description: 'GET the resource_metadata URL (RFC 9728). It names the authorization server(s) and the scopes the gateway supports.' },
+      { id: 'T3', title: 'Authorization Server Metadata', from: 'Agent', to: 'Okta (Auth Server)', description: 'GET the authorization server’s metadata (RFC 8414 / OIDC discovery) for authorization_endpoint and token_endpoint.' },
+      { id: 'T4', title: 'Authorization Request', from: 'User (browser)', to: 'Okta (Auth Server)', description: 'The agent hands the user an authorize URL: response_type=code, PKCE (S256), state, scope, and resource = the gateway MCP URL. The user signs in and Okta redirects back with a code.' },
+      { id: 'T5', title: 'Access Token Request', from: 'Agent', to: 'Okta (Auth Server)', description: 'The agent redeems the code at the discovered token endpoint (private_key_jwt by default) with the PKCE verifier and resource. The access token is audience-bound to the gateway.' },
+      { id: 'T6', title: 'Okta Agent Gateway · initialize', from: 'Agent', to: 'Okta Agent Gateway', description: 'MCP initialize with the gateway access token as the Bearer — opens a session (Mcp-Session-Id).' },
+      { id: 'T7', title: 'Okta Agent Gateway · tools/list', from: 'Agent', to: 'Okta Agent Gateway', description: 'Lists the tools the gateway exposes for this user. The chat renders them as callable functions.' },
+      { id: 'T8', title: 'MCP Tool Call', from: 'Agent', to: 'Okta Agent Gateway', description: 'tools/call for the tool the user picked. Behind the gateway, Okta runs Cross-App Access to the resource auth server (id-JAG → access token) and forwards the call to the self-hosted MCP; only the result comes back to the agent.' },
+    ],
+    diagram: `sequenceDiagram
+    participant U as User (browser)
+    participant A as Agent
+    participant GW as Okta Agent Gateway (MCP URL)
+    participant AS as Okta Authorization Server
+    participant RS as Resource Auth Server (Okta)
+    participant B as 1P Self Hosted MCP (/mcp)
+
+    A->>GW: T1 MCP initialize (no token)
+    GW-->>A: 401 + WWW-Authenticate (resource_metadata)
+    A->>GW: T2 GET protected-resource metadata
+    GW-->>A: authorization_servers, scopes
+    A->>AS: T3 GET authorization-server metadata
+    AS-->>A: authorize + token endpoints
+    A-->>U: T4 authorize link (code + PKCE, resource = gateway)
+    U->>AS: Sign in
+    AS-->>U: 302 to agent /callback with code
+    U->>A: GET /callback with code
+    A->>AS: T5 POST /token (code + verifier + client auth)
+    AS-->>A: gateway access_token
+    A->>GW: T6 MCP initialize (Bearer gateway token)
+    GW-->>A: MCP session
+    A->>GW: T7 tools/list
+    GW-->>A: tools
+    A->>GW: T8 tools/call
+    GW->>AS: Token exchange for an id-JAG (aud = resource AS)
+    AS-->>GW: id-JAG
+    GW->>RS: jwt-bearer (id-JAG)
+    RS-->>GW: access_token (the user)
+    GW->>B: tools/call (Bearer resource token)
+    B-->>GW: result
+    GW-->>A: result
+    A-->>U: Answer shown in the chat`,
+  },
+
   'agent-gateway-xaa': {
     summary:
       'The same shape as HI - Cross-App Access (Login as Web App), with the Okta Agent Gateway as the target. The user signs in to a separate web app, which keeps its access token server-side. The agent exchanges that access token at the org authorization server for an id-JAG whose audience is the gateway’s authorization server, then redeems the id-JAG there with the jwt-bearer grant for a gateway access token. With that token it lists the tools the gateway exposes (tools/list on the gateway MCP endpoint). Prerequisites: the agent has a managed connection to the gateway authorization server, and that server’s access policy allows the agent, the jwt-bearer grant and the requested scope; the login authorization server must differ from the gateway authorization server.',

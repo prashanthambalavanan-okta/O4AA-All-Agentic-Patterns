@@ -20,24 +20,26 @@ import { AtlassianMcpSession, issueList, summarizeJiraIssues } from './stsAtlass
 // Two gateway MCP servers share this code, each a "profile":
 //   sts   — Okta runs STS (brokered consent) to the backend; session key req.session.gateway
 //   xaa3p — Okta runs Cross-App Access to a 3P backend (Atlassian); req.session.gatewayXaa3p
+//   xaa1p — Okta runs Cross-App Access to a 1P backend (the hosted /mcp); req.session.gatewayXaa1p
 // Session state: { pending, token, expiresAt, authSteps }.
 
 const LABEL = 'Okta Agent Gateway';
 const CLIENT_ASSERTION_TYPE = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer';
 
-const GATEWAY_KEYS = { sts: 'gateway', xaa3p: 'gatewayXaa3p' };
+const GATEWAY_KEYS = { sts: 'gateway', xaa3p: 'gatewayXaa3p', xaa1p: 'gatewayXaa1p' };
+const URL_VARS = { sts: 'AGENT_GATEWAY_MCP_URL', xaa3p: 'AGENT_GATEWAY_XAA3P_MCP_URL', xaa1p: 'AGENT_GATEWAY_XAA1P_MCP_URL' };
 /** Settings for one gateway: the shared agentGateway config plus the profile's overrides. */
 export function gatewayProfile(which = 'sts') {
   const base = config.agentGateway;
-  const own = which === 'xaa3p' ? base.xaa3p : {};
+  const own = which === 'sts' ? {} : base[which] || {};
   return {
     ...base,
     ...Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined)),
-    // Never inherit the STS gateway's URL: an unset XAA3P URL means "not configured".
-    ...(which === 'xaa3p' ? { mcpUrl: own.mcpUrl } : {}),
+    // Never inherit the STS gateway's URL: an unset profile URL means "not configured".
+    ...(which === 'sts' ? {} : { mcpUrl: own.mcpUrl }),
     which,
     sessionKey: GATEWAY_KEYS[which],
-    urlVar: which === 'xaa3p' ? 'AGENT_GATEWAY_XAA3P_MCP_URL' : 'AGENT_GATEWAY_MCP_URL',
+    urlVar: URL_VARS[which],
   };
 }
 export const GATEWAY_SESSION_KEYS = Object.values(GATEWAY_KEYS);
@@ -273,7 +275,22 @@ export function parseGatewayIntent(question = '') {
   }
 }
 
-const brief = (t) => ({ name: t.name, description: (t.description || '').split('\n')[0].slice(0, 200), inputSchema: t.inputSchema || null });
+const brief = (t, prefix = '') => ({
+  name: t.name,
+  label: displayName(t.name, prefix),
+  description: (t.description || '').split('\n')[0].slice(0, 200),
+  inputSchema: t.inputSchema || null,
+});
+
+// The gateway namespaces tools as "<backend server name>_<tool>". That full name is what
+// tools/call needs, so keep it, but show the tool's own name. The prefix is stripped only when
+// every tool shares the same server-name part (up to the first "_", and containing a "-"),
+// so ordinary snake_case tool names like jira_search are left alone.
+function toolPrefix(names) {
+  const heads = names.map((n) => /^[^_]*-[^_]*_/.exec(n)?.[0]);
+  return heads.length && heads.every((h) => h && h === heads[0]) ? heads[0] : '';
+}
+const displayName = (name, prefix) => (prefix && name.startsWith(prefix) && name.length > prefix.length ? name.slice(prefix.length) : name);
 
 /**
  * The whole agent-gateway chain after the app login. Returns { answer, tools, interaction }.
@@ -351,10 +368,11 @@ async function gatewayMcp(token, steps, intent, onUnauthorized = () => '', c = c
 
   const list = await mcp.listTools();
   if (!list.ok) return { answer: `tools/list failed: ${list.error}` };
-  const tools = list.tools.map(brief);
+  const prefix = toolPrefix(list.tools.map((t) => t.name));
+  const tools = list.tools.map((t) => brief(t, prefix));
 
   if (intent.type === 'list') {
-    const lines = list.tools.length ? list.tools.map((t) => `• ${t.name}`).join('\n') : '(the gateway exposes no tools)';
+    const lines = list.tools.length ? list.tools.map((t) => `• ${displayName(t.name, prefix)}`).join('\n') : '(the gateway exposes no tools)';
     return {
       answer:
         `The ${LABEL} exposes ${list.tools.length} tool(s):\n\n${lines}\n\n` +
@@ -364,11 +382,13 @@ async function gatewayMcp(token, steps, intent, onUnauthorized = () => '', c = c
   }
 
   // call <tool> [json]
-  const tool = list.tools.find((t) => t.name === intent.name);
+  // Accept the full (namespaced) name or the short one shown in the chat.
+  const tool = list.tools.find((t) => t.name === intent.name) || list.tools.find((t) => displayName(t.name, prefix) === intent.name);
   if (!tool) {
     return { answer: `The gateway has no tool named “${intent.name}”. Run “List tools” to see what it exposes.`, tools };
   }
-  if (intent.argsError) return { answer: `${intent.argsError} Use: call ${tool.name} {"arg": "value"}`, tools };
+  const short = displayName(tool.name, prefix);
+  if (intent.argsError) return { answer: `${intent.argsError} Use: call ${short} {"arg": "value"}`, tools };
   const props = tool.inputSchema?.properties || {};
   const required = tool.inputSchema?.required || [];
   const args = { ...(intent.args || {}) };
@@ -380,21 +400,21 @@ async function gatewayMcp(token, steps, intent, onUnauthorized = () => '', c = c
   const missing = required.filter((k) => args[k] === undefined);
   if (missing.length) {
     const example = Object.fromEntries(missing.map((k) => [k, '']));
-    const prefill = `call ${tool.name} ${JSON.stringify({ ...args, ...example })}`;
+    const prefill = `call ${short} ${JSON.stringify({ ...args, ...example })}`;
     return {
-      answer: `“${tool.name}” needs: ${missing.join(', ')}. I put a template in the message box — fill it in and send.`,
+      answer: `“${short}” needs: ${missing.join(', ')}. I put a template in the message box — fill it in and send.`,
       tools,
       prefill,
     };
   }
 
   const r = await mcp.callTool(tool.name, args);
-  if (!r.ok) return { answer: `${tool.name} failed: ${r.error}`, tools };
+  if (!r.ok) return { answer: `${short} failed: ${r.error}`, tools };
   const data = r.data;
   const issues = issueList(data);
   if (issues.length) return { answer: summarizeJiraIssues(issues, 'the results', data), tools };
   const text = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
-  return { answer: `Result of ${tool.name}:\n\n${text.length > 2000 ? `${text.slice(0, 2000)}\n… (truncated — see the last step)` : text}`, tools };
+  return { answer: `Result of ${short}:\n\n${text.length > 2000 ? `${text.slice(0, 2000)}\n… (truncated — see the last step)` : text}`, tools };
 }
 
 // ── Okta Agent Gateway — Cross-App Access (Login as Web App) ──

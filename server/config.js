@@ -471,6 +471,13 @@ export const config = {
       clientId: process.env.AGENT_GATEWAY_XAA3P_CLIENT_ID || process.env.AGENT_GATEWAY_CLIENT_ID || process.env.OKTA_CLIENT_ID,
       scopes: process.env.AGENT_GATEWAY_XAA3P_SCOPES || undefined,
     },
+    // A third gateway MCP server whose backend is your own (1P) MCP — the hosted /mcp — reached
+    // with Cross-App Access (id-JAG redeemed at the resource's Okta authorization server).
+    xaa1p: {
+      mcpUrl: process.env.AGENT_GATEWAY_XAA1P_MCP_URL,
+      clientId: process.env.AGENT_GATEWAY_XAA1P_CLIENT_ID || process.env.AGENT_GATEWAY_CLIENT_ID || process.env.OKTA_CLIENT_ID,
+      scopes: process.env.AGENT_GATEWAY_XAA1P_SCOPES || undefined,
+    },
   },
 
   // HI - Cross-App Access (Atlassian). The agent registers itself with Atlassian once
