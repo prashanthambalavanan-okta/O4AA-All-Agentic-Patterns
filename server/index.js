@@ -12,6 +12,7 @@ import agentGatewayRouter from './routes/agentGateway.js';
 import schedulerRouter from './routes/scheduler.js';
 import testerRouter from './routes/tester.js';
 import inventoryApiRouter from './routes/inventoryApi.js';
+import mcpHttpRouter from './mcp/httpServer.js';
 import { initMcp } from './mcp/inventoryServer.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -53,6 +54,8 @@ async function main() {
   app.use('/api', schedulerRouter);
   app.use('/api', testerRouter);
   app.use('/api', inventoryApiRouter);
+  // Hosted MCP server (Streamable HTTP) for the Okta Agent Gateway — ahead of the SPA catch-all.
+  app.use(mcpHttpRouter);
 
   // Serve the built client in production.
   const clientDist = path.resolve(__dirname, '..', 'client', 'dist');
