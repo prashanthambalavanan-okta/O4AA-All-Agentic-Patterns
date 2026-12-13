@@ -11,6 +11,10 @@ import { decodeJwt } from '../util/jwt.js';
 export const FLOW_AUTH_CONTEXT = {
   xaa: 'default',
   'xaa-webapp': 'webapp',
+  'xaa-webapp-api': 'webapp',
+  'client-credentials-api': 'default',
+  'hi-a2a-api': 'a2a',
+  'nhi-a2a-api': 'a2a-or-default',
   'hi-saml': 'saml',
   secrets: 'default',
   'secrets-atlassian': 'default',
@@ -32,6 +36,7 @@ export const FLOW_AUTH_CONTEXT = {
   'xaa-atlassian': 'default',
   'xaa-gcp': 'default',
   'agent-gateway': 'default',
+  'agent-gateway-xaa-atlassian': 'default',
   'agent-gateway-xaa': 'webapp',
   // Authentication Patterns — each agent has its own login context (session.authp[pattern]).
   'authp-pkjwt': 'authp',
@@ -46,7 +51,7 @@ export function requireFlowAuth(flow, req) {
   // A2A flows use the A2A login context; other user flows use the regular login.
   if (FLOW_AUTH_CONTEXT[flow] === 'a2a') {
     if (!req.session.a2aAccessToken) return { error: 'not_authenticated' };
-  } else if (flow === 'nhi-a2a' || flow === 'nhi-a2a-secrets' || flow === 'nhi-a2a-service-account') {
+  } else if (FLOW_AUTH_CONTEXT[flow] === 'a2a-or-default') {
     if (!req.session.user && !req.session.a2aUser) return { error: 'not_authenticated' };
   } else if (flow === 'hi-saml') {
     if (!req.session.samlAssertion) return { error: 'not_authenticated' };
@@ -74,9 +79,11 @@ function subjectTokenFor(flow, session) {
   }
   switch (flow) {
     case 'xaa-webapp':
+    case 'xaa-webapp-api':
     case 'agent-gateway-xaa':
       return { kind: 'jwt', value: session.webappAccessToken };
     case 'hi-a2a':
+    case 'hi-a2a-api':
     case 'hi-a2a-secrets':
     case 'hi-a2a-sts-atlassian':
     case 'hi-a2a-xaa-atlassian':
@@ -85,7 +92,9 @@ function subjectTokenFor(flow, session) {
     case 'hi-saml':
       return { kind: 'saml', value: session.samlAssertion };
     case 'client-credentials':
+    case 'client-credentials-api':
     case 'nhi-a2a':
+    case 'nhi-a2a-api':
     case 'nhi-a2a-secrets':
     case 'nhi-a2a-service-account':
     case 'secrets-atlassian':

@@ -462,6 +462,15 @@ export const config = {
       // The agent client that exchanges and redeems the ID-JAG (default AGENT_CLIENT_ID).
       clientId: process.env.AGENT_GATEWAY_XAA_CLIENT_ID || process.env.AGENT_CLIENT_ID,
     },
+    // A second gateway MCP server whose backend is reached with Cross-App Access to a 3P
+    // resource (Atlassian). The agent side is identical to the STS gateway: discover from
+    // the MCP URL, sign in at the gateway's authorization server, MCP tools. Its own
+    // authorization server, so it has its own URL / client / scopes; the rest is shared.
+    xaa3p: {
+      mcpUrl: process.env.AGENT_GATEWAY_XAA3P_MCP_URL,
+      clientId: process.env.AGENT_GATEWAY_XAA3P_CLIENT_ID || process.env.AGENT_GATEWAY_CLIENT_ID || process.env.OKTA_CLIENT_ID,
+      scopes: process.env.AGENT_GATEWAY_XAA3P_SCOPES || undefined,
+    },
   },
 
   // HI - Cross-App Access (Atlassian). The agent registers itself with Atlassian once

@@ -29,7 +29,7 @@ import { requestAtlassianToken, readScrumBoardIssues, summarizeBoardIssues, pick
 import { callMcpTool } from '../mcp/inventoryServer.js';
 import { validateAccessToken } from '../util/verifyToken.js';
 // Step builders and answer summarizer are shared with the step-by-step runner.
-import { buildMcpStep, callInventoryApi, buildApiStep, summarize } from '../xaa/mcpStep.js';
+import { buildMcpStep, callInventoryApi, buildApiStep, summarize, callApiWithBearer, buildBearerApiStep, bearerApiAnswer } from '../xaa/mcpStep.js';
 import { routeTool, routeFinanceTool } from '../xaa/toolRouter.js';
 import { requireFlowAuth, requireValidSubjectToken } from './authGate.js';
 import { runAuthPatternFlow } from '../xaa/authPatternFlow.js';
@@ -40,10 +40,20 @@ import { runAgentGatewayFlow, runAgentGatewayXaaFlow, parseGatewayIntent } from 
 
 const router = Router();
 
-// Cross-App Access: id-JAG → access token → token-validated MCP call.
+// OAuth Bearer flows: the same Cross-App Access chain, but the last hop is the REST API
+// called with the access token as a Bearer token (the API validates it itself).
+async function bearerApiHop(toolName, accessToken, steps, opts = {}) {
+  const id = opts.id || 'T4';
+  const call = await callApiWithBearer(toolName, accessToken);
+  steps.push(buildBearerApiStep(toolName, accessToken, call, { id, from: opts.from }));
+  return bearerApiAnswer(toolName, call, id);
+}
+
+// Cross-App Access: id-JAG → access token → token-validated MCP call (or, with
+// { api: true }, the Inventory REST API with the token as Bearer).
 // subjectToken/subjectTokenType feed T2 — the user's id_token for 'xaa', or the
 // separate web app's access_token for 'xaa-webapp'.
-async function runXaaFlow(subjectToken, subjectTokenType, toolName, steps) {
+async function runXaaFlow(subjectToken, subjectTokenType, toolName, steps, { api = false } = {}) {
   const t2 = await requestIdJag(subjectToken, subjectTokenType);
   steps.push(t2.step);
   if (!t2.ok) return 'The token exchange (id-JAG) request failed — see step T2 for the error response.';
@@ -51,6 +61,7 @@ async function runXaaFlow(subjectToken, subjectTokenType, toolName, steps) {
   const t3 = await exchangeForAccessToken(t2.idJag);
   steps.push(t3.step);
   if (!t3.ok) return 'The access token request failed — see step T3 for the error response.';
+  if (api) return bearerApiHop(toolName, t3.accessToken, steps);
 
   const requiredScopes = (config.resource.scopes || '').split(' ').filter(Boolean);
   const validation = await validateAccessToken(t3.accessToken, requiredScopes);
@@ -100,7 +111,7 @@ async function runSamlFlow(samlAssertion, toolName, steps) {
 // Agent-to-Agent: user/service → Inventory Agent → (via Org) → Finance Agent → Finance MCP.
 // All id-JAG requests (T2, T4) go to the Org auth server; each agent redeems at its own server.
 // subjectToken/subjectTokenType feed T2 (user id_token for HI, service token for NHI).
-async function runA2aChain(subjectToken, subjectTokenType, financeTool, steps) {
+async function runA2aChain(subjectToken, subjectTokenType, financeTool, steps, { api = false } = {}) {
   const t2 = await requestIdJagForInventory(subjectToken, subjectTokenType);
   steps.push(t2.step);
   if (!t2.ok) return 'The id-JAG request for the Inventory Agent failed — see step T2.';
@@ -116,6 +127,7 @@ async function runA2aChain(subjectToken, subjectTokenType, financeTool, steps) {
   const t5 = await exchangeForFinanceToken(t4.idJag);
   steps.push(t5.step);
   if (!t5.ok) return 'The Finance access token request failed — see step T5.';
+  if (api) return bearerApiHop(financeTool, t5.accessToken, steps, { id: 'T6', from: 'Agent 2 (Finance)' });
 
   const requiredScopes = (config.a2a.financeMcp.scopes || '').split(' ').filter(Boolean);
   const validation = await validateAccessToken(t5.accessToken, requiredScopes, {
@@ -174,19 +186,19 @@ async function runNhiA2aCredentialFlow(flow, financeTool, steps) {
 }
 
 // HI - A2A: T1 = user login (prepended client-side) → chain with the user ACCESS token.
-async function runHiA2aFlow(userAccessToken, financeTool, steps) {
-  return runA2aChain(userAccessToken, 'urn:ietf:params:oauth:token-type:access_token', financeTool, steps);
+async function runHiA2aFlow(userAccessToken, financeTool, steps, opts) {
+  return runA2aChain(userAccessToken, 'urn:ietf:params:oauth:token-type:access_token', financeTool, steps, opts);
 }
 
 // NHI - A2A: T1 = A2A service app client_credentials → chain with the service access token.
-async function runNhiA2aFlow(financeTool, steps) {
+async function runNhiA2aFlow(financeTool, steps, opts) {
   if (!config.a2a.service.clientId || !config.a2a.service.privateKeyFile) {
     return 'NHI - A2A flow is not configured — set A2A_SERVICE_CLIENT_ID and A2A_SERVICE_PRIVATE_KEY_FILE in .env.a2a.';
   }
   const t1 = await requestServiceToken(config.a2a.service);
   steps.push(t1.step);
   if (!t1.ok) return 'The client_credentials request failed — see step T1.';
-  return runA2aChain(t1.token, 'urn:ietf:params:oauth:token-type:access_token', financeTool, steps);
+  return runA2aChain(t1.token, 'urn:ietf:params:oauth:token-type:access_token', financeTool, steps, opts);
 }
 
 // Final hop of the Secrets / Service Account flows: GET the REST API with the retrieved
@@ -290,7 +302,7 @@ async function runAtlassianTokenFlow(steps) {
 }
 
 // Service App: client_credentials → id-JAG → access token → token-validated MCP call.
-async function runServiceFlow(toolName, steps) {
+async function runServiceFlow(toolName, steps, { api = false } = {}) {
   if (!config.service.clientId || !config.service.privateKeyFile) {
     return 'Service App flow is not configured — set SERVICE_CLIENT_ID and SERVICE_PRIVATE_KEY_FILE.';
   }
@@ -306,6 +318,7 @@ async function runServiceFlow(toolName, steps) {
   const t3 = await exchangeServiceIdJag(t2.idJag);
   steps.push(t3.step);
   if (!t3.ok) return 'The access token request failed — see step T3 for the error response.';
+  if (api) return bearerApiHop(toolName, t3.accessToken, steps);
 
   const requiredScopes = (config.resource.scopes || '').split(' ').filter(Boolean);
   const validation = await validateAccessToken(t3.accessToken, requiredScopes);
@@ -459,6 +472,14 @@ router.post('/ask', async (req, res) => {
       answer = await runAtlassianFlow(steps);
     } else if (flow === 'client-credentials') {
       answer = await runServiceFlow(toolName, steps);
+    } else if (flow === 'client-credentials-api') {
+      answer = await runServiceFlow(toolName, steps, { api: true });
+    } else if (flow === 'xaa-webapp-api') {
+      answer = await runXaaFlow(req.session.webappAccessToken, TOKEN_TYPE_ACCESS_TOKEN, toolName, steps, { api: true });
+    } else if (flow === 'hi-a2a-api') {
+      answer = await runHiA2aFlow(req.session.a2aAccessToken, routeFinanceTool(question), steps, { api: true });
+    } else if (flow === 'nhi-a2a-api') {
+      answer = await runNhiA2aFlow(routeFinanceTool(question), steps, { api: true });
     } else if (flow === 'sts-github') {
       const action = /\b(create|open|new|raise)\b/i.test(question || '') ? 'create' : 'read';
       const r = await runStsGithubFlow(req.session.idToken, steps, action);
@@ -476,6 +497,12 @@ router.post('/ask', async (req, res) => {
       answer = await runXaaAtlassianFlow(req.session.idToken, steps, action);
     } else if (flow === 'agent-gateway') {
       const r = await runAgentGatewayFlow(req.session, steps, parseGatewayIntent(question));
+      answer = r.answer;
+      interaction = r.interaction;
+      tools = r.tools;
+      prefill = r.prefill;
+    } else if (flow === 'agent-gateway-xaa-atlassian') {
+      const r = await runAgentGatewayFlow(req.session, steps, parseGatewayIntent(question), 'xaa3p');
       answer = r.answer;
       interaction = r.interaction;
       tools = r.tools;

@@ -259,6 +259,27 @@ function financeApiT5() {
   return { ...step, from: 'Agent 2 (Finance)' };
 }
 
+/** Last hop of the OAuth Bearer flows: the same REST APIs, with the access token as Bearer. */
+const INVENTORY_API_PRESETS = () => [
+  apiPreset('inventory', 'GET /v1/inventory (inventory details)', 'get_inventory_details'),
+  apiPreset('shipments', 'GET /v1/shipments (last 5 shipments)', 'get_last_5_shipments'),
+];
+const FINANCE_API_PRESETS = () => [
+  apiPreset('arr', 'GET /v1/arr (customer ARR)', 'get_customer_arr'),
+  apiPreset('payments', 'GET /v1/payments (customer payments)', 'get_customer_payment_details'),
+];
+function bearerApi(id, tokenBind, finance = false) {
+  const step = http({
+    id,
+    title: 'API Call (OAuth Bearer)',
+    badge: 'API',
+    to: finance ? 'Finance API' : 'Inventory API',
+    tokenBind,
+    presets: finance ? FINANCE_API_PRESETS() : INVENTORY_API_PRESETS(),
+  });
+  return finance ? { ...step, from: 'Agent 2 (Finance)' } : step;
+}
+
 /** Final hop to any HTTP API. `presets` fill method/url/body in one click. */
 function http({ id, title, badge, to, tokenBind, presets, headers = '', cloudId, authScheme = 'bearer', userBind, passBind }) {
   const first = presets[0].apply;
@@ -551,6 +572,17 @@ export async function flowSteps(flow) {
       return xaaChain(SUBJECTS.default());
     case 'xaa-webapp':
       return xaaChain(SUBJECTS.webapp());
+    case 'xaa-webapp-api':
+      return [...xaaChain(SUBJECTS.webapp()).slice(0, 3), bearerApi('T4', ['T3.access_token'])];
+    case 'client-credentials-api':
+    case 'hi-a2a-api':
+    case 'nhi-a2a-api': {
+      // The MCP chain with its last step swapped for the REST API (token as Bearer).
+      const base = await flowSteps(flow.replace(/-api$/, ''));
+      const last = base[base.length - 1];
+      const bind = flow === 'client-credentials-api' ? ['T3.access_token'] : ['T5.access_token'];
+      return [...base.slice(0, -1), bearerApi(last.id, bind, flow !== 'client-credentials-api')];
+    }
     case 'hi-saml': {
       const auth = () => authFrom({ clientId: config.saml.clientId, kid: config.agent.kid, privateKeyFile: config.agent.privateKeyFile });
       return [

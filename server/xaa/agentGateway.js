@@ -17,12 +17,31 @@ import { AtlassianMcpSession, issueList, summarizeJiraIssues } from './stsAtlass
 //   Behind the gateway, Okta runs STS to the backend MCP resource. That hop is invisible to
 //   the agent — it only ever holds the gateway token.
 //
-// Session state (req.session.gateway): { pending, token, expiresAt, authSteps }.
+// Two gateway MCP servers share this code, each a "profile":
+//   sts   — Okta runs STS (brokered consent) to the backend; session key req.session.gateway
+//   xaa3p — Okta runs Cross-App Access to a 3P backend (Atlassian); req.session.gatewayXaa3p
+// Session state: { pending, token, expiresAt, authSteps }.
 
 const LABEL = 'Okta Agent Gateway';
 const CLIENT_ASSERTION_TYPE = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer';
 
-const cfg = () => config.agentGateway;
+const GATEWAY_KEYS = { sts: 'gateway', xaa3p: 'gatewayXaa3p' };
+/** Settings for one gateway: the shared agentGateway config plus the profile's overrides. */
+export function gatewayProfile(which = 'sts') {
+  const base = config.agentGateway;
+  const own = which === 'xaa3p' ? base.xaa3p : {};
+  return {
+    ...base,
+    ...Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined)),
+    // Never inherit the STS gateway's URL: an unset XAA3P URL means "not configured".
+    ...(which === 'xaa3p' ? { mcpUrl: own.mcpUrl } : {}),
+    which,
+    sessionKey: GATEWAY_KEYS[which],
+    urlVar: which === 'xaa3p' ? 'AGENT_GATEWAY_XAA3P_MCP_URL' : 'AGENT_GATEWAY_MCP_URL',
+  };
+}
+export const GATEWAY_SESSION_KEYS = Object.values(GATEWAY_KEYS);
+const cfg = () => gatewayProfile('sts');
 
 function maskBearer(h) {
   const out = { ...h };
@@ -81,8 +100,8 @@ const INIT_BODY = JSON.stringify({
  * Steps 1–3: discover how to authenticate from the MCP URL alone.
  * Returns { ok, error, open, as, scopes, resource } — `open` means the gateway needs no auth.
  */
-async function discover(steps) {
-  const mcpUrl = cfg().mcpUrl;
+async function discover(steps, c = cfg()) {
+  const mcpUrl = c.mcpUrl;
 
   const t1 = await httpStep(
     { title: `Connect to ${LABEL} MCP (no token)`, badge: 'Discovery', to: LABEL },
@@ -97,7 +116,7 @@ async function discover(steps) {
   steps.push(t1);
   if (t1.response.status >= 200 && t1.response.status < 300) return { ok: true, open: true };
   if (t1.response.status !== 401) {
-    return { ok: false, error: `The gateway answered HTTP ${t1.response.status} instead of a 401 challenge — see the first step (check AGENT_GATEWAY_MCP_URL).` };
+    return { ok: false, error: `The gateway answered HTTP ${t1.response.status} instead of a 401 challenge — see the first step (check ${c.urlVar}).` };
   }
   const challenge = t1.response.headers['www-authenticate'] || '';
   t1.note = challenge
@@ -147,18 +166,18 @@ async function discover(steps) {
     ok: true,
     as,
     resource: prm.resource || mcpUrl,
-    scopes: cfg().scopes || (Array.isArray(prm.scopes_supported) ? prm.scopes_supported.join(' ') : undefined),
+    scopes: c.scopes || (Array.isArray(prm.scopes_supported) ? prm.scopes_supported.join(' ') : undefined),
   };
 }
 
 /** Step 4: the authorize request. Returns the URL (the browser opens it) and the pending state. */
-function startAuthorization(d) {
+function startAuthorization(d, c = cfg()) {
   const codeVerifier = generators.codeVerifier();
   const state = generators.state();
   const params = {
     response_type: 'code',
-    client_id: cfg().clientId,
-    redirect_uri: cfg().redirectUri,
+    client_id: c.clientId,
+    redirect_uri: c.redirectUri,
     code_challenge: generators.codeChallenge(codeVerifier),
     code_challenge_method: 'S256',
     state,
@@ -166,7 +185,7 @@ function startAuthorization(d) {
   };
   if (d.scopes) params.scope = d.scopes;
   const authorizeUrl = `${d.as.authorization_endpoint}?${new URLSearchParams(params)}`;
-  const location = `${cfg().redirectUri}?code=<authorization_code>&state=${state}`;
+  const location = `${c.redirectUri}?code=<authorization_code>&state=${state}`;
   const step = {
     id: 'T?',
     title: 'Authorization Request (Agent Gateway)',
@@ -180,13 +199,13 @@ function startAuthorization(d) {
     code: `curl -i '${authorizeUrl}'\n\n# Browser authenticates, then:\nHTTP/1.1 302 Found\nLocation: ${location}`,
     note: 'resource = the gateway’s MCP URL, so the access token is audience-bound to the gateway.',
   };
-  return { authorizeUrl, step, pending: { state, codeVerifier, tokenEndpoint: d.as.token_endpoint, resource: d.resource } };
+  return { authorizeUrl, step, pending: { state, codeVerifier, tokenEndpoint: d.as.token_endpoint, resource: d.resource, which: c.which } };
 }
 
 /** Step 5 (called from the callback route): code → gateway access token. */
 export async function redeemGatewayCode(gateway, code) {
   const { pending } = gateway;
-  const c = cfg();
+  const c = gatewayProfile(pending.which);
   const bodyParams = {
     grant_type: 'authorization_code',
     code,
@@ -260,13 +279,14 @@ const brief = (t) => ({ name: t.name, description: (t.description || '').split('
  * The whole agent-gateway chain after the app login. Returns { answer, tools, interaction }.
  * `gateway` is req.session.gateway (mutated: pending / token state).
  */
-export async function runAgentGatewayFlow(session, steps, intent) {
-  const c = cfg();
-  if (!c.mcpUrl) return { answer: 'Okta Agent Gateway flow is not configured — set AGENT_GATEWAY_MCP_URL in .env.' };
+export async function runAgentGatewayFlow(session, steps, intent, which = 'sts') {
+  const c = gatewayProfile(which);
+  const key = c.sessionKey;
+  if (!c.mcpUrl) return { answer: `Okta Agent Gateway flow is not configured — set ${c.urlVar} in .env.` };
   if (!c.clientId) return { answer: 'No OAuth client for the gateway sign-in — set AGENT_GATEWAY_CLIENT_ID (or OKTA_CLIENT_ID).' };
 
   if (intent.type === 'reset') {
-    delete session.gateway;
+    delete session[key];
     return { answer: 'Gateway session cleared. Click “List tools” to discover the gateway and sign in again.' };
   }
 
@@ -275,20 +295,20 @@ export async function runAgentGatewayFlow(session, steps, intent) {
     return r;
   };
 
-  const gw = session.gateway;
+  const gw = session[key];
   const valid = gw?.token && Date.now() < (gw.expiresAt || 0) - 15_000;
 
   if (!valid) {
     // Steps 1–4: discover, then hand the user an authorize link.
-    session.gateway = undefined;
+    session[key] = undefined;
     const authSteps = [];
-    const d = await discover(authSteps);
+    const d = await discover(authSteps, c);
     steps.push(...authSteps);
     if (!d.ok) return finish({ answer: d.error });
     if (!d.open) {
-      const a = startAuthorization(d);
+      const a = startAuthorization(d, c);
       steps.push(a.step);
-      session.gateway = { pending: a.pending, authSteps: [...authSteps, a.step] };
+      session[key] = { pending: a.pending, authSteps: [...authSteps, a.step] };
       return finish({
         answer: 'The gateway requires sign-in. Authorize the agent at the gateway’s authorization server, then click Retry.',
         interaction: {
@@ -299,18 +319,18 @@ export async function runAgentGatewayFlow(session, steps, intent) {
       });
     }
     // Gateway needs no auth: carry on without a token.
-    session.gateway = { token: null, openGateway: true, expiresAt: Number.MAX_SAFE_INTEGER, authSteps };
+    session[key] = { token: null, openGateway: true, expiresAt: Number.MAX_SAFE_INTEGER, authSteps };
   } else {
     // Reuse the discovery + sign-in steps from earlier so the sequence stays complete.
     steps.push(...gw.authSteps.map((s) => ({ ...s })));
   }
 
-  const g = session.gateway;
+  const g = session[key];
   return finish(
     await gatewayMcp(g.token, steps, intent, () => {
-      session.gateway = undefined;
+      session[key] = undefined;
       return ' The stored token was cleared — click “List tools” to sign in again.';
-    })
+    }, c)
   );
 }
 
@@ -319,8 +339,7 @@ export async function runAgentGatewayFlow(session, steps, intent) {
  * Shared by both gateway flows. `onUnauthorized` returns a hint appended to a 401/403 answer.
  * Returns { answer, tools, prefill }.
  */
-async function gatewayMcp(token, steps, intent, onUnauthorized = () => '') {
-  const c = cfg();
+async function gatewayMcp(token, steps, intent, onUnauthorized = () => '', c = cfg()) {
   const mcp = new AtlassianMcpSession(token, steps, steps.length + 1, c.mcpUrl, LABEL);
 
   if (!(await mcp.initialize())) {

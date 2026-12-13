@@ -20,7 +20,6 @@ function Chip({ id, label, sub, status = 'none', kind = 'leaf', hidden, onOpen, 
       style={style} data-w={w} title={tip(status, flows)} onClick={() => onOpen(id)}>
       <span className="pm-chip-t">{label}</span>
       {sub && <span className="pm-chip-s">{sub}</span>}
-      {flows.length > 0 && <span className="pm-ct" aria-label={`${flows.length} runnable flows`}>{flows.length}</span>}
     </button>
   );
 }
@@ -33,28 +32,23 @@ function Band({ identity, via, groups, hidden, onOpen, row }) {
   const cells = [];
   groups.forEach((g, gi) => {
     const gId = `${bandId}.${slug(g.name)}`;
-    // A group whose mechanisms reach no named resources (API) keeps its mechanisms on one line.
-    const inline = !g.mechs.some((m) => m.leaves?.length);
-    const n = inline ? 1 : Math.max(1, g.mechs.length);
+    // Every mechanism gets its own row and arrow. A group whose mechanisms reach no named
+    // resources (API) shows one "Your own APIs" label spanning its rows.
+    const own = !g.mechs.some((m) => m.leaves?.length);
+    const n = Math.max(1, g.mechs.length);
     cells.push(
       <div key={`g${gi}`} className="pm-c pm-ca" style={{ gridColumn: 1, gridRow: `${r} / span ${n}` }}>
         <Chip id={gId} label={g.name} status={g.status} kind="group" hidden={hidden} onOpen={onOpen} w={`g${gi}`} />
       </div>
     );
-    if (inline) {
+    if (own) {
       cells.push(
-        <div key={`m${gi}`} className="pm-c pm-cl" style={{ gridColumn: 2, gridRow: r }}>
-          <div className="pm-inline" data-w={`m${gi}`}>
-            {g.mechs.map((m) => (
-              <Chip key={m.mech} id={`${gId}.${m.mech}`} label={MECHS[m.mech].name} status={m.status} kind="mech" hidden={hidden} onOpen={onOpen} />
-            ))}
-          </div>
-        </div>,
-        <div key={`l${gi}`} className="pm-c pm-own" style={{ gridColumn: 3, gridRow: r }}>
-          <span data-w={`l${gi}-0`}>Your own APIs</span>
+        <div key={`l${gi}`} className="pm-c pm-own" style={{ gridColumn: 3, gridRow: `${r} / span ${n}` }}>
+          <span data-own={gi}>Your own APIs</span>
         </div>
       );
-    } else {
+    }
+    {
       g.mechs.forEach((m, mi) => {
         cells.push(
           <div key={`m${gi}-${mi}`} className="pm-c" style={{ gridColumn: 2, gridRow: r + mi }}>
@@ -78,6 +72,8 @@ function Band({ identity, via, groups, hidden, onOpen, row }) {
 }
 
 const hline = (x1, y, x2) => `M${x1} ${y}H${x2}`;
+// Space left between an arrowhead's tip and the box it points at.
+const GAP = 5;
 const elbow = (x1, y1, x2, y2, xm) =>
   Math.abs(y1 - y2) < 1 ? hline(x1, y1, x2) : `M${x1} ${y1}H${xm}V${y2}H${x2}`;
 
@@ -123,21 +119,21 @@ function useConnectors(ref, deps) {
         const bb = box(band);
         const groups = [...band.querySelectorAll('[data-w^="g"]')].map(box);
         if (!s || !groups.length) return;
-        const fx = bb.l + 12;
+        const fx = bb.l + 6;
         plain(hline(s.r, s.y, fx), `${via}-in`);
         const ys = [s.y, ...groups.map((g) => g.y)];
         plain(`M${fx} ${Math.min(...ys)}V${Math.max(...ys)}`, `${via}-spine`);
         dots.push({ x: fx, y: s.y, k: `${via}-dot` });
         groups.forEach((g, gi) => {
-          arrow(hline(fx, g.y, g.l - 2), `${via}-g${gi}`);
+          arrow(hline(fx, g.y, g.l - GAP), `${via}-g${gi}`);
           const mechs = [...band.querySelectorAll(`[data-w="m${gi}"]`)].map(box);
           if (!mechs.length) return;
-          const mx = Math.min(...mechs.map((m) => m.l)) - 14;
+          const mx = Math.min(...mechs.map((m) => m.l)) - 18;
           plain(hline(g.r, g.y, mx), `${via}-g${gi}-out`);
           const my = [g.y, ...mechs.map((m) => m.y)];
           if (mechs.length > 1) plain(`M${mx} ${Math.min(...my)}V${Math.max(...my)}`, `${via}-g${gi}-spine`);
           mechs.forEach((m, mi) => {
-            arrow(hline(mx, m.y, m.l - 2), `${via}-m${gi}-${mi}`);
+            arrow(hline(mx, m.y, m.l - GAP), `${via}-m${gi}-${mi}`);
             const lw = band.querySelector(`[data-w="l${gi}-${mi}"]`);
             const leaf = lw?.querySelector('.pm-chip') || lw;
             if (leaf) {
@@ -145,6 +141,16 @@ function useConnectors(ref, deps) {
               arrow(hline(m.r + 4, m.y, lb.l - 3), `${via}-l${gi}-${mi}`, { light: true });
             }
           });
+          // API: each mechanism's wire converges on the one "Your own APIs" label.
+          const own = band.querySelector(`[data-own="${gi}"]`);
+          if (own) {
+            const ob = box(own);
+            const jx = ob.l - 16;
+            const oys = mechs.map((m) => m.y);
+            mechs.forEach((m, mi) => plain(hline(m.r + 4, m.y, jx), `${via}-o${gi}-${mi}`));
+            if (mechs.length > 1) plain(`M${jx} ${Math.min(...oys)}V${Math.max(...oys)}`, `${via}-o${gi}-spine`);
+            arrow(hline(jx, ob.y, ob.l - 3), `${via}-o${gi}`, { light: true });
+          }
         });
       });
       setGeo({ w: o.width, h: o.height, paths, dots });

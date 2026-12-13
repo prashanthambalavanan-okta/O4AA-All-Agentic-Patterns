@@ -28,6 +28,18 @@ export const FLOWS = {
     authContext: 'webapp',
     suggestions: INVENTORY_SUGGESTIONS,
   },
+  'xaa-webapp-api': {
+    id: 'xaa-webapp-api',
+    name: 'HI - OAuth Bearer API (Login as Web App)',
+    cardSuffix: '(Login as Web App)',
+    note: 'Using subject access_token',
+    tagline: 'Web App → id-JAG → Resource Access Token → Inventory API (Bearer)',
+    description:
+      'The user signs in to a separate web app and gets a token with agent resource parameter. Its ACCESS token is the subject of the id-JAG exchange, then the resource access token is sent as an OAuth Bearer token to the Inventory REST API, which validates it itself. Same chain as the MCP version; only the last hop changes.',
+    accent: '#06b6d4',
+    authContext: 'webapp',
+    suggestions: INVENTORY_SUGGESTIONS,
+  },
   'hi-saml': {
     id: 'hi-saml',
     name: 'HI - Cross-App Access (Login with a SAML app)',
@@ -167,6 +179,28 @@ export const FLOWS = {
       ],
     },
   },
+  'client-credentials-api': {
+    id: 'client-credentials-api',
+    name: 'NHI - OAuth Bearer API',
+    tagline: 'Client-credentials → id-JAG → Resource Access Token → Inventory API (Bearer)',
+    description:
+      'A service app authenticates with private_key_jwt (client_credentials), then exchanges its service token for an id-JAG and a resource access token, and calls the Inventory REST API with it as an OAuth Bearer token.',
+    accent: '#d97706',
+    // No user-login step in the sequence — this flow uses a service identity.
+    prependLogin: false,
+    suggestions: INVENTORY_SUGGESTIONS,
+    scheduler: {
+      badge: 'NHI · NO HUMAN LOGIN',
+      title: 'Scheduled Task',
+      blurb:
+        'The same NHI - OAuth Bearer API chain as the chat demo, kicked off by a scheduler instead of a question. This page and its endpoint are unauthenticated — the only identity on the wire is the service app’s, via client_credentials + private_key_jwt.',
+      toolLabel: 'Inventory tool',
+      tools: [
+        { value: 'get_inventory_details', label: 'Inventory details' },
+        { value: 'get_last_5_shipments', label: 'Last 5 shipments' },
+      ],
+    },
+  },
   'hi-a2a': {
     id: 'hi-a2a',
     name: 'HI - A2A - 1P MCP (XAA)',
@@ -174,6 +208,19 @@ export const FLOWS = {
     description:
       'Agent-to-agent on the user’s behalf: id-JAGs are minted at the Org auth server. The Inventory Agent gets its token, then requests an id-JAG for the Finance Agent, which gets its own access token and calls the finance MCP.',
     accent: '#0ea5e9',
+    authContext: 'a2a',
+    suggestions: [
+      { label: 'Get Customer ARR', text: 'Get customer ARR' },
+      { label: 'Get Customer Payments', text: 'Get customer payments' },
+    ],
+  },
+  'hi-a2a-api': {
+    id: 'hi-a2a-api',
+    name: 'HI - A2A - OAuth Bearer API',
+    tagline: 'User → Inventory Agent → Finance Agent → Finance API (Bearer)',
+    description:
+      'Agent-to-agent on the user’s behalf: id-JAGs are minted at the Org auth server. The Inventory Agent gets its token, then requests an id-JAG for the Finance Agent, which gets its own access token and calls the Finance REST API with it as an OAuth Bearer token.',
+    accent: '#0369a1',
     authContext: 'a2a',
     suggestions: [
       { label: 'Get Customer ARR', text: 'Get customer ARR' },
@@ -259,6 +306,31 @@ export const FLOWS = {
       title: 'Scheduled Agent-to-Agent',
       blurb:
         'The same NHI - A2A - 1P MCP (XAA) chain as the chat demo, kicked off by a scheduler instead of a question. This page and its endpoint are unauthenticated — the only identity on the wire is the service app’s, via client_credentials + private_key_jwt.',
+      toolLabel: 'Finance tool',
+      tools: [
+        { value: 'get_customer_arr', label: 'Customer ARR' },
+        { value: 'get_customer_payment_details', label: 'Customer Payments' },
+      ],
+    },
+  },
+  'nhi-a2a-api': {
+    id: 'nhi-a2a-api',
+    name: 'NHI - A2A - OAuth Bearer API',
+    tagline: 'service app → Inventory Agent → Finance Agent → Finance API (Bearer)',
+    description:
+      'Agent-to-agent with a non-human identity: a service app gets a token via client_credentials, then runs the same Inventory Agent → (Org id-JAG) → Finance Agent chain and calls the Finance REST API with the final access token as an OAuth Bearer token.',
+    accent: '#0f766e',
+    // No user or A2A login step — this flow runs entirely on the service identity.
+    prependLogin: false,
+    suggestions: [
+      { label: 'Get Customer ARR', text: 'Get customer ARR' },
+      { label: 'Get Customer Payments', text: 'Get customer payments' },
+    ],
+    scheduler: {
+      badge: 'NHI · NO HUMAN LOGIN',
+      title: 'Scheduled Agent-to-Agent',
+      blurb:
+        'The same NHI - A2A - OAuth Bearer API chain as the chat demo, kicked off by a scheduler instead of a question. This page and its endpoint are unauthenticated — the only identity on the wire is the service app’s, via client_credentials + private_key_jwt.',
       toolLabel: 'Finance tool',
       tools: [
         { value: 'get_customer_arr', label: 'Customer ARR' },
@@ -418,6 +490,25 @@ export const FLOWS = {
     description:
       'The agent knows only the gateway’s MCP URL. It discovers how to authenticate from the gateway itself (401 → protected-resource metadata → authorization server), signs the user in, then lists and calls the gateway’s tools from the chat. Behind the gateway, Okta brokers a token to the backend MCP resource with STS — the agent never sees it.',
     accent: '#00297a',
+    resourceParty: '3P',
+    // The gateway sign-in replaces the app login steps; the Tester has no step catalog for it.
+    prependLogin: false,
+    noTester: true,
+    toolChips: true,
+    suggestions: [
+      { label: 'List tools', text: 'List tools' },
+      { label: 'Re-authenticate', text: 'reset' },
+    ],
+    greeting: 'Click “List tools” to connect to the Okta Agent Gateway and see the tools it exposes.',
+    placeholder: 'List tools, or: call <tool> {"arg": "value"}',
+  },  'agent-gateway-xaa-atlassian': {
+    id: 'agent-gateway-xaa-atlassian',
+    name: 'Okta Agent Gateway · Cross-App Access (Atlassian)',
+    note: 'Agent → Agent Gateway → Atlassian MCP (Cross-App Access to the backend)',
+    tagline: 'Agent → Okta Agent Gateway MCP URL → discovered auth → tools/list · tools/call → Atlassian MCP via Cross-App Access',
+    description:
+      'The agent knows only the gateway’s MCP URL. It discovers how to authenticate from the gateway itself (401 → protected-resource metadata → authorization server), signs the user in, then lists and calls the gateway’s tools from the chat. Behind the gateway, Okta uses Cross-App Access to get an Atlassian token for the user (an id-JAG redeemed at Atlassian) and calls Atlassian’s MCP — the agent never sees it.',
+    accent: '#1d4ed8',
     resourceParty: '3P',
     // The gateway sign-in replaces the app login steps; the Tester has no step catalog for it.
     prependLogin: false,

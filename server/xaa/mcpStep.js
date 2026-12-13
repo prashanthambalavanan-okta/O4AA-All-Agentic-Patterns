@@ -138,6 +138,49 @@ export function buildApiStep(toolName, creds, call, { id = 'T3', from = 'Agent' 
   };
 }
 
+// Final hop of the OAuth Bearer flows: the same REST APIs, called with the Cross-App Access
+// access token as a Bearer token. The API validates the token itself (inventoryApi.js).
+export async function callApiWithBearer(toolName, accessToken) {
+  const res = await fetch(inventoryApiUrl(toolName, { internal: true }), {
+    headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}` },
+  });
+  const text = await res.text();
+  let body;
+  try { body = JSON.parse(text); } catch { body = text; }
+  return { status: res.status, ok: res.ok, body };
+}
+
+export function buildBearerApiStep(toolName, accessToken, call, { id = 'T4', from = 'Agent' } = {}) {
+  const url = inventoryApiUrl(toolName);
+  const { path, api } = routeOf(toolName);
+  return {
+    id,
+    title: `API Call · GET ${path.replace(/^\/api\/[a-z]+/, '')}`,
+    badge: 'API',
+    from,
+    to: api,
+    ok: call.ok,
+    request: {
+      method: 'GET',
+      url,
+      headers: { Accept: 'application/json', Authorization: `Bearer ${maskToken(accessToken)}` },
+      body: '',
+    },
+    response: { status: call.status, headers: { 'Content-Type': 'application/json' }, body: call.body },
+    token: decodeJwt(accessToken),
+    code: `# REST call with the OAuth access token as a Bearer token\ncurl '${url}' \\\n  -H 'Authorization: Bearer ${maskToken(accessToken)}' \\\n  -H 'Accept: application/json'`,
+  };
+}
+
+/** Answer text for a Bearer API call (or the reason it was refused). */
+export function bearerApiAnswer(toolName, call, id) {
+  const { api } = routeOf(toolName);
+  if (call.status === 401) return `Access denied: the ${api} rejected the access token (HTTP 401). See step ${id}.`;
+  if (call.status === 403) return `Access denied: the token is missing a scope the ${api} requires (HTTP 403). See step ${id}.`;
+  if (!call.ok) return `The ${api} call failed (HTTP ${call.status}). See step ${id}.`;
+  return summarize(toolName, call.body);
+}
+
 export function summarize(toolName, result) {
   if (toolName === 'get_inventory_details') {
     const low = result.items.filter((i) => i.quantity <= i.reorderLevel);

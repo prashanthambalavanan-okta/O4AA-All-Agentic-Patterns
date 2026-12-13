@@ -44,7 +44,7 @@ export const TARGETS = {
   },
   api: {
     name: 'API',
-    def: 'A resource reached with a credential: a vaulted secret or a service account.',
+    def: 'A REST API, reached with a vaulted secret, a service account, or an OAuth bearer token from Cross-App Access.',
   },
   gateway: {
     name: 'Gateway',
@@ -69,16 +69,21 @@ const CLASSIFICATION = {
   'hi-a2a-service-account': ['HI', 'agent'],
   'hi-a2a-sts-atlassian': ['HI', 'agent'],
   'hi-a2a-xaa-atlassian': ['HI', 'agent'],
+  'hi-a2a-api': ['HI', 'agent'],
   secrets: ['HI', 'api'],
+  'xaa-webapp-api': ['HI', 'api'],
   'service-account': ['HI', 'api'],
   'agent-gateway': ['HI', 'gateway'],
+  'agent-gateway-xaa-atlassian': ['HI', 'gateway'],
   'agent-gateway-xaa': ['HI', 'gateway'],
   'client-credentials': ['NHI', 'mcp1p'],
   'nhi-a2a': ['NHI', 'agent'],
   'nhi-a2a-secrets': ['NHI', 'agent'],
   'nhi-a2a-service-account': ['NHI', 'agent'],
+  'nhi-a2a-api': ['NHI', 'agent'],
   'nhi-secrets': ['NHI', 'api'],
   'nhi-service-account': ['NHI', 'api'],
+  'client-credentials-api': ['NHI', 'api'],
   'secrets-atlassian': ['NHI', 'api'],
   'secrets-atlassian-token': ['NHI', 'api'],
 };
@@ -98,10 +103,12 @@ export const FILTERS = { ...MECHANISMS, ...EXTRA_FILTERS };
 const MECH_OF = {
   xaa: 'XAA', 'xaa-webapp': 'XAA', 'hi-saml': 'XAA', 'xaa-atlassian': 'XAA', 'xaa-gcp': 'XAA',
   'hi-a2a': 'XAA', 'nhi-a2a': 'XAA', 'client-credentials': 'XAA', 'agent-gateway-xaa': 'XAA',
-  'sts-github': 'STS', 'sts-atlassian': 'STS', 'agent-gateway': 'STS', 'hi-a2a-sts-atlassian': 'STS', 'hi-a2a-xaa-atlassian': 'XAA',
+  'sts-github': 'STS', 'sts-atlassian': 'STS', 'agent-gateway': 'STS', 'hi-a2a-sts-atlassian': 'STS', 'hi-a2a-xaa-atlassian': 'XAA', 'agent-gateway-xaa-atlassian': 'XAA',
   secrets: 'OPA', 'service-account': 'OPA', 'secrets-atlassian': 'OPA', 'secrets-atlassian-token': 'OPA',
   'nhi-secrets': 'OPA', 'nhi-service-account': 'OPA', 'hi-a2a-secrets': 'OPA', 'hi-a2a-service-account': 'OPA',
   'nhi-a2a-secrets': 'OPA', 'nhi-a2a-service-account': 'OPA',
+  // OAuth Bearer API flows: the token still comes from Cross-App Access.
+  'xaa-webapp-api': 'XAA', 'client-credentials-api': 'XAA', 'hi-a2a-api': 'XAA', 'nhi-a2a-api': 'XAA',
 };
 export const mechanismOf = (id) => MECH_OF[id] || null;
 

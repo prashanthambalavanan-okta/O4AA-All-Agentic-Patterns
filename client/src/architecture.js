@@ -138,6 +138,72 @@ export const ARCHITECTURE = {
     A-->>U: Answer rendered in the agent UI`,
   },
 
+  'xaa-webapp-api': {
+    summary:
+      'A variant of Cross-App Access where the subject of the exchange isn’t the agent’s primary login. The agent signs the user in using a *second*, separate OIDC client registration — a confidential web app authenticated with a client secret instead of private_key_jwt — and that client’s /authorize call carries a resource indicator (RFC 8707). The agent redeems the code with its web-app credentials and keeps the resulting ACCESS token (not an id_token); that access token becomes the subject_token for the id-JAG exchange, which the agent performs back under its own private_key_jwt identity. Everything downstream — id-JAG → resource access token → validated MCP call — is identical to the plain Cross-App Access flow. Only the last hop differs from the MCP version: the access token is sent as an OAuth Bearer token to a REST API, which validates it like any resource server (signature, issuer, required scopes).',
+    steps: [
+      {
+        id: 'T0',
+        title: 'Authorization Request',
+        from: 'User (browser)',
+        to: 'Okta (IdP)',
+        description: 'The same front-channel /authorize redirect as the plain flow, but issued by the agent’s *second* client registration and carrying a resource parameter (RFC 8707) naming the downstream API — that indicator is what makes T1 return a resource-scoped access token instead of a plain id_token. The response shown is the 302 back to /webapp/callback with the code.',
+      },
+      {
+        id: 'T1',
+        title: 'Web App Login',
+        from: 'Web App',
+        to: 'Okta (IdP)',
+        description: 'The web app redeems the T0 code at /webapp/callback with its client secret. Because /authorize carried resource = the agent, the access_token it gets back has the agent as its audience. The web app hands that access_token (not an id_token) to the agent.',
+      },
+      {
+        id: 'T2',
+        title: 'ID-JAG Request for Inventory MCP',
+        from: 'Agent',
+        to: 'Okta (IdP)',
+        description: 'RFC 8693 token-exchange: subject_token = the web-app client’s access_token (not an id_token), requested_token_type = id-JAG. Here the agent switches back to its own client identity and authenticates with private_key_jwt.',
+      },
+      {
+        id: 'T3',
+        title: 'Access Token Request',
+        from: 'Agent',
+        to: 'Resource Auth Server',
+        description: 'RFC 7523 JWT-Bearer grant: assertion = the id-JAG from T2 — identical mechanics to the plain Cross-App Access flow’s T3.',
+      },
+      {
+        id: 'T4',
+        title: 'API Call (OAuth Bearer)',
+        from: 'Agent',
+        to: 'Inventory API',
+        description: 'GET /v1/inventory (or /v1/shipments) on the Inventory REST API with Authorization: Bearer <T3 access token>. The API verifies the token against the resource auth server’s JWKS and checks the required scope before returning data — no password anywhere.',
+      },
+    ],
+    diagram: `sequenceDiagram
+    participant U as User (browser)
+    participant W as Web App (own OIDC client)
+    participant A as Agent (own client_id + key)
+    participant IdP as Okta (IdP)
+    participant R as Resource Auth Server
+    participant M as Inventory API
+
+    Note over W: The user signs in to the web app, which asks for<br/>a token whose audience is the agent (resource param)
+    U->>W: Open the web app, sign in
+    W-->>U: Redirect to Okta /authorize (web-app client + resource = agent)
+    U->>IdP: T0 GET /authorize, then authenticate
+    IdP-->>U: T0 302 to /webapp/callback with code
+    U->>W: GET /webapp/callback with code
+    W->>IdP: T1 POST /token (code + client_secret)
+    IdP-->>W: access_token (audience = the agent)
+    W->>A: Hand the access_token to the agent
+    A->>IdP: T2 Token Exchange (subject: access_token, agent private_key_jwt)
+    IdP-->>A: id-JAG
+    A->>R: T3 JWT-Bearer (assertion: id-JAG)
+    R-->>A: Access Token
+    A->>M: T4 GET /v1/inventory (Bearer Access Token)
+    M-->>A: JSON response (token validated)
+    A-->>U: Answer rendered in the agent UI`,
+  },
+
   'hi-saml': {
     summary:
       'SAML replaces the OIDC login as the source of the user’s identity. The user launches the agent from their Okta dashboard, Okta returns an auto-submitting form, and the browser POSTs a SAML assertion straight to the agent’s Assertion Consumer Service — there is no authorization code and no agent-initiated redirect at all. The assertion lands in the agent’s session, and from there the agent runs its own two-hop exchange: the SAML assertion becomes a refresh token, and the refresh token becomes an id-JAG, before falling into the same jwt-bearer redemption and MCP call as the other Cross-App Access flows. A dedicated agent client_id (separate from AGENT_CLIENT_ID, same signing cert) mints and redeems that id-JAG.',
@@ -359,6 +425,62 @@ export const ARCHITECTURE = {
     R-->>A: Access Token
     A->>M: T4 Tool call (Bearer Access Token)
     M-->>A: Validated response
+    A-->>Sch: Result reported back to the run`,
+  },
+
+  'client-credentials-api': {
+    summary:
+      'The "NHI" counterpart to Cross-App Access: there is no user and no browser. A scheduled run kicks off a headless service app, which authenticates itself with client_credentials (private_key_jwt) to get its own access token. That token is handed to the agent — a separate registered client identity in the same process — which presents it as the subject of the exact same token-exchange → jwt-bearer → MCP chain used by the human-driven flow. The only difference from "HI - Cross-App Access" is what is sitting in the subject_token: a service token instead of a user’s id_token. Only the last hop differs from the MCP version: the access token is sent as an OAuth Bearer token to a REST API, which validates it like any resource server (signature, issuer, required scopes).',
+    steps: [
+      {
+        id: 'T1',
+        title: 'Service App Token Request',
+        from: 'Service App',
+        to: 'Service Auth Server',
+        description: 'private_key_jwt client_credentials grant. No user, no browser redirect — the service app authenticates purely with its own signing key, and the resulting access token is handed straight to the agent.',
+      },
+      {
+        id: 'T2',
+        title: 'ID-JAG Request for Inventory MCP',
+        from: 'Agent',
+        to: 'Okta (IdP)',
+        description: 'subject_token = the service app’s access_token, subject_token_type = access_token, requested_token_type = id-JAG. Authenticated as the agent client — a different registered identity than the service app that obtained T1’s token.',
+      },
+      {
+        id: 'T3',
+        title: 'Access Token Request',
+        from: 'Agent',
+        to: 'Resource Auth Server',
+        description: 'JWT-Bearer grant redeeming the id-JAG — identical mechanics to the plain Cross-App Access flow’s T3.',
+      },
+      {
+        id: 'T4',
+        title: 'API Call (OAuth Bearer)',
+        from: 'Agent',
+        to: 'Inventory API',
+        description: 'GET /v1/inventory (or /v1/shipments) on the Inventory REST API with Authorization: Bearer <T3 access token>. The API verifies the token against the resource auth server’s JWKS and checks the required scope before returning data — no password anywhere.',
+      },
+    ],
+    diagram: `sequenceDiagram
+    participant Sch as Scheduler / Chat trigger
+    participant S as Service App (own client_id + key)
+    participant SAuth as Service Auth Server
+    participant A as Agent (own client_id + key)
+    participant IdP as Okta (IdP)
+    participant R as Resource Auth Server
+    participant M as Inventory API
+
+    Note over S,A: Two registered client identities in one process —<br/>no user and no browser anywhere in this flow
+    Sch->>S: Autonomous run starts
+    S->>SAuth: T1 Client Credentials (private_key_jwt)
+    SAuth-->>S: service access_token
+    S->>A: Hand the service access_token to the agent
+    A->>IdP: T2 Token Exchange (subject: service access_token)
+    IdP-->>A: id-JAG
+    A->>R: T3 JWT-Bearer (assertion: id-JAG)
+    R-->>A: Access Token
+    A->>M: T4 GET /v1/inventory (Bearer Access Token)
+    M-->>A: JSON response (token validated)
     A-->>Sch: Result reported back to the run`,
   },
 
@@ -636,6 +758,91 @@ export const ARCHITECTURE = {
     FinAuth-->>A2: Finance Access Token
     A2->>FM: T6 Tool call (Bearer Access Token)
     FM-->>A2: Validated response
+    A2-->>A1: Result returned to Agent 1
+    A1-->>U: Answer rendered in the agent UI`,
+  },
+
+  'hi-a2a-api': {
+    summary:
+      'Two agents, two authorization servers, one chain of id-JAGs. The user signs into Agent 1, which is itself the OIDC client for this flow (its own app registration, client_secret auth, resource indicator on /authorize) — so Agent 1, not the browser, ends up holding the user’s access token. Agent 1 turns that token into an id-JAG scoped to Agent 2 (Finance) and redeems it for a token that lets it call Agent 2. It then passes that token to Agent 2, which repeats the same pattern one hop further — minting its own id-JAG for the Finance MCP and redeeming it for the access token that actually calls the resource. Every id-JAG is minted at the shared Org authorization server, but each agent redeems its own id-JAG only at its own auth server. Only the last hop differs from the MCP version: the access token is sent as an OAuth Bearer token to a REST API, which validates it like any resource server (signature, issuer, required scopes).',
+    steps: [
+      {
+        id: 'T0',
+        title: 'Authorization Request',
+        from: 'User (browser)',
+        to: 'Org Auth Server',
+        description: 'Agent 1 redirects the browser to /authorize using the A2A flow’s own client registration, with PKCE (S256), state, nonce and a resource indicator naming the Inventory Agent. A front-channel redirect, so the response shown is the 302 back to /a2a/callback with the code that T1 redeems.',
+      },
+      {
+        id: 'T1',
+        title: 'User Login',
+        from: 'Agent 1 (Inventory)',
+        to: 'Org Auth Server',
+        description: 'The A2A flow’s own OIDC client — a separate app registration from the main agent login, authenticated with a client secret. Agent 1 redeems the T0 code at /a2a/callback; the user’s access_token is stored in Agent 1’s session.',
+      },
+      {
+        id: 'T2',
+        title: 'ID-JAG Request for Agent 2',
+        from: 'Agent 1 (Inventory)',
+        to: 'Org Auth Server',
+        description: 'subject_token = the user’s A2A access_token from T1, requested_token_type = id-JAG, audience = Agent 2’s auth server. Signed as Agent 1.',
+      },
+      {
+        id: 'T3',
+        title: 'Access Token Request',
+        from: 'Agent 1 (Inventory)',
+        to: 'Agent 2 Auth Server',
+        description: 'JWT-Bearer grant redeeming the id-JAG from T2, authenticated as Agent 1’s own client_id. Agent 1 then hands this token to Agent 2 as its delegated credential.',
+      },
+      {
+        id: 'T4',
+        title: 'ID-JAG Request for Finance MCP',
+        from: 'Agent 2 (Finance)',
+        to: 'Org Auth Server',
+        description: 'subject_token = the Agent1→Agent2 token from T3, requested_token_type = id-JAG, audience = the Finance MCP. Signed as Agent 2 this time.',
+      },
+      {
+        id: 'T5',
+        title: 'Access Token Request',
+        from: 'Agent 2 (Finance)',
+        to: 'Finance MCP Auth Server',
+        description: 'JWT-Bearer grant redeeming the id-JAG from T4, authenticated as Agent 2’s own client_id.',
+      },
+      {
+        id: 'T6',
+        title: 'API Call (OAuth Bearer)',
+        from: 'Agent 2 (Finance)',
+        to: 'Finance API',
+        description: 'GET /v1/arr (or /v1/payments) on the Finance REST API with Authorization: Bearer <T5 access token>. The API validates the token against the Finance auth server’s JWKS and required scopes.',
+      },
+    ],
+    diagram: `sequenceDiagram
+    participant U as User (browser)
+    participant A1 as Agent 1 (Inventory)
+    participant Org as Org Auth Server
+    participant A2Auth as Agent 2 Auth Server
+    participant A2 as Agent 2 (Finance)
+    participant FinAuth as Finance MCP Auth Server
+    participant FM as Finance API
+
+    U->>A1: Open Agent 1, start the flow
+    A1-->>U: Redirect to Okta /authorize (A2A client + resource param)
+    U->>Org: T0 GET /authorize, then authenticate
+    Org-->>U: T0 302 to agent /a2a/callback with code
+    U->>A1: GET /a2a/callback with code
+    A1->>Org: T1 POST /token (code + client_secret)
+    Org-->>A1: user access_token (held in Agent 1's session)
+    A1->>Org: T2 id-JAG for Agent 2 (subject: user access_token)
+    Org-->>A1: id-JAG
+    A1->>A2Auth: T3 JWT-Bearer (assertion: id-JAG)
+    A2Auth-->>A1: Agent1-to-Agent2 token
+    A1->>A2: Delegate the task, passing the Agent1-to-Agent2 token
+    A2->>Org: T4 id-JAG for Finance MCP (subject: Agent1-to-Agent2 token)
+    Org-->>A2: id-JAG
+    A2->>FinAuth: T5 JWT-Bearer (assertion: id-JAG)
+    FinAuth-->>A2: Finance Access Token
+    A2->>FM: T6 GET /v1/arr (Bearer Access Token)
+    FM-->>A2: JSON response (token validated)
     A2-->>A1: Result returned to Agent 1
     A1-->>U: Answer rendered in the agent UI`,
   },
@@ -1200,6 +1407,83 @@ export const ARCHITECTURE = {
     A1-->>Sch: Result reported back to the run`,
   },
 
+  'nhi-a2a-api': {
+    summary:
+      'The exact same six-hop chain as "HI - A2A - 1P MCP (XAA)" — same two agents, same Org authorization server, same Finance MCP — except T1 is a service app authenticating with client_credentials instead of a human logging in. A scheduled run replaces the browser: the service app gets its own access token and hands it to Agent 1, and from there the id-JAG chain is byte-for-byte the same shape. Nothing downstream of T1 knows or cares whether the subject token originated from a person or a service identity; that’s the point of the comparison. Only the last hop differs from the MCP version: the access token is sent as an OAuth Bearer token to a REST API, which validates it like any resource server (signature, issuer, required scopes).',
+    steps: [
+      {
+        id: 'T1',
+        title: 'Service App Token Request',
+        from: 'A2A Service App',
+        to: 'Service Auth Server',
+        description: 'private_key_jwt client_credentials grant — no user, no login redirect. The resulting access token is handed straight to Agent 1 to use as the subject of T2.',
+      },
+      {
+        id: 'T2',
+        title: 'ID-JAG Request for Agent 2',
+        from: 'Agent 1 (Inventory)',
+        to: 'Org Auth Server',
+        description: 'subject_token = the service app’s access_token from T1, requested_token_type = id-JAG, audience = Agent 2’s auth server.',
+      },
+      {
+        id: 'T3',
+        title: 'Access Token Request',
+        from: 'Agent 1 (Inventory)',
+        to: 'Agent 2 Auth Server',
+        description: 'JWT-Bearer grant redeeming the id-JAG from T2 — identical to the HI - A2A - 1P MCP (XAA) flow’s T3. Agent 1 hands the resulting token to Agent 2.',
+      },
+      {
+        id: 'T4',
+        title: 'ID-JAG Request for Finance MCP',
+        from: 'Agent 2 (Finance)',
+        to: 'Org Auth Server',
+        description: 'subject_token = the Agent1→Agent2 token from T3, requested_token_type = id-JAG, audience = the Finance MCP.',
+      },
+      {
+        id: 'T5',
+        title: 'Access Token Request',
+        from: 'Agent 2 (Finance)',
+        to: 'Finance MCP Auth Server',
+        description: 'JWT-Bearer grant redeeming the id-JAG from T4.',
+      },
+      {
+        id: 'T6',
+        title: 'API Call (OAuth Bearer)',
+        from: 'Agent 2 (Finance)',
+        to: 'Finance API',
+        description: 'GET /v1/arr (or /v1/payments) on the Finance REST API with Authorization: Bearer <T5 access token>. The API validates the token against the Finance auth server’s JWKS and required scopes.',
+      },
+    ],
+    diagram: `sequenceDiagram
+    participant Sch as Scheduler / Chat trigger
+    participant S as A2A Service App (own client_id + key)
+    participant A1 as Agent 1 (Inventory)
+    participant Org as Org Auth Server
+    participant A2Auth as Agent 2 Auth Server
+    participant A2 as Agent 2 (Finance)
+    participant FinAuth as Finance MCP Auth Server
+    participant FM as Finance API
+
+    Note over Sch,A1: A scheduled run replaces the human login —<br/>no browser, no user in the chain
+    Sch->>S: Autonomous run starts
+    S->>Org: T1 Client Credentials (private_key_jwt)
+    Org-->>S: service access_token
+    S->>A1: Hand the service access_token to Agent 1
+    A1->>Org: T2 id-JAG for Agent 2 (subject: service access_token)
+    Org-->>A1: id-JAG
+    A1->>A2Auth: T3 JWT-Bearer (assertion: id-JAG)
+    A2Auth-->>A1: Agent1-to-Agent2 token
+    A1->>A2: Delegate the task, passing the Agent1-to-Agent2 token
+    A2->>Org: T4 id-JAG for Finance MCP (subject: Agent1-to-Agent2 token)
+    Org-->>A2: id-JAG
+    A2->>FinAuth: T5 JWT-Bearer (assertion: id-JAG)
+    FinAuth-->>A2: Finance Access Token
+    A2->>FM: T6 GET /v1/arr (Bearer Access Token)
+    FM-->>A2: JSON response (token validated)
+    A2-->>A1: Result returned to Agent 1
+    A1-->>Sch: Result reported back to the run`,
+  },
+
   'sts-github': {
     summary:
       'The user signs into the agent as in Cross-App Access, so the agent holds the user’s ID token. From there the agent brokers a GitHub access token through Okta’s Security Token Service instead of minting an id-JAG — there is no resource authorization server and no jwt-bearer redemption in this flow. The first time (or after a revoke), Okta has no stored consent and returns interaction_required with a URI; the agent surfaces that as a link, the user authorizes the connection in the browser, and the identical token-exchange request is retried. Once consent exists, the exchange returns a real GitHub access token the agent uses directly against the GitHub REST API.',
@@ -1373,6 +1657,54 @@ export const ARCHITECTURE = {
     GW->>AS: STS token exchange for the backend resource
     AS-->>GW: backend access_token
     GW->>B: tools/call (Bearer backend token)
+    B-->>GW: result
+    GW-->>A: result
+    A-->>U: Answer shown in the chat`,
+  },
+
+  'agent-gateway-xaa-atlassian': {
+    summary:
+      'The Okta Agent Gateway sits between an agent and its MCP servers. The agent is configured with a single thing: the gateway’s MCP URL. It discovers how to authenticate by following the MCP authorization spec: an unauthenticated request returns 401 with a pointer to the gateway’s protected-resource metadata, which names the authorization server, whose metadata gives the authorize and token endpoints. The agent sends the user through authorization code + PKCE (with the gateway URL as the resource indicator) and receives a gateway access token. It then speaks MCP to the gateway — initialize, tools/list, tools/call — and the chat surfaces those as function calls. This gateway reaches its backend, Atlassian’s Rovo MCP, with Cross-App Access instead of STS: for each tool call Okta mints an id-JAG for the user addressed to Atlassian, Atlassian redeems it for an Atlassian access token, and the gateway forwards the call with that token. No consent screen and no stored Atlassian token — Okta policy decides per user and per agent. That backend hop is invisible to the agent, which only ever holds the gateway token.',
+    steps: [
+      { id: 'T1', title: 'Connect to the Gateway (no token)', from: 'Agent', to: 'Okta Agent Gateway', description: 'POST initialize to the MCP URL with no Authorization header. The gateway answers 401 with WWW-Authenticate: Bearer resource_metadata="…".' },
+      { id: 'T2', title: 'Protected Resource Metadata', from: 'Agent', to: 'Okta Agent Gateway', description: 'GET the resource_metadata URL (RFC 9728). It names the authorization server(s) and the scopes the gateway supports.' },
+      { id: 'T3', title: 'Authorization Server Metadata', from: 'Agent', to: 'Okta (Auth Server)', description: 'GET the authorization server’s metadata (RFC 8414 / OIDC discovery) for authorization_endpoint and token_endpoint.' },
+      { id: 'T4', title: 'Authorization Request', from: 'User (browser)', to: 'Okta (Auth Server)', description: 'The agent hands the user an authorize URL: response_type=code, PKCE (S256), state, scope, and resource = the gateway MCP URL. The user signs in and Okta redirects back with a code.' },
+      { id: 'T5', title: 'Access Token Request', from: 'Agent', to: 'Okta (Auth Server)', description: 'The agent redeems the code at the discovered token endpoint (private_key_jwt by default) with the PKCE verifier and resource. The access token is audience-bound to the gateway.' },
+      { id: 'T6', title: 'Okta Agent Gateway · initialize', from: 'Agent', to: 'Okta Agent Gateway', description: 'MCP initialize with the gateway access token as the Bearer — opens a session (Mcp-Session-Id).' },
+      { id: 'T7', title: 'Okta Agent Gateway · tools/list', from: 'Agent', to: 'Okta Agent Gateway', description: 'Lists the tools the gateway exposes for this user. The chat renders them as callable functions.' },
+      { id: 'T8', title: 'MCP Tool Call', from: 'Agent', to: 'Okta Agent Gateway', description: 'tools/call for the tool the user picked. Behind the gateway, Okta runs Cross-App Access to Atlassian (id-JAG → Atlassian access token) and forwards the call to Atlassian’s MCP; only the result comes back to the agent.' },
+    ],
+    diagram: `sequenceDiagram
+    participant U as User (browser)
+    participant A as Agent
+    participant GW as Okta Agent Gateway (MCP URL)
+    participant AS as Okta Authorization Server
+    participant AT as Atlassian Auth Server
+    participant B as Atlassian MCP (Rovo)
+
+    A->>GW: T1 MCP initialize (no token)
+    GW-->>A: 401 + WWW-Authenticate (resource_metadata)
+    A->>GW: T2 GET protected-resource metadata
+    GW-->>A: authorization_servers, scopes
+    A->>AS: T3 GET authorization-server metadata
+    AS-->>A: authorize + token endpoints
+    A-->>U: T4 authorize link (code + PKCE, resource = gateway)
+    U->>AS: Sign in
+    AS-->>U: 302 to agent /callback with code
+    U->>A: GET /callback with code
+    A->>AS: T5 POST /token (code + verifier + client auth)
+    AS-->>A: gateway access_token
+    A->>GW: T6 MCP initialize (Bearer gateway token)
+    GW-->>A: MCP session
+    A->>GW: T7 tools/list
+    GW-->>A: tools
+    A->>GW: T8 tools/call
+    GW->>AS: Token exchange for an id-JAG (aud = Atlassian)
+    AS-->>GW: id-JAG
+    GW->>AT: jwt-bearer (id-JAG)
+    AT-->>GW: Atlassian access_token (the user)
+    GW->>B: tools/call (Bearer Atlassian token)
     B-->>GW: result
     GW-->>A: result
     A-->>U: Answer shown in the chat`,

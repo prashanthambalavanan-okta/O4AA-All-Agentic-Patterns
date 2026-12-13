@@ -17,7 +17,7 @@ test('counts add up and the gateway target is HI-only', () => {
 
 test('hidden flows are excluded and empty patterns disappear', () => {
   assert.ok(!T.flowsFor('HI', 'mcp3p', ['sts-github']).some((f) => f.id === 'sts-github'));
-  assert.deepEqual(T.targetsFor('HI', ['agent-gateway', 'agent-gateway-xaa']), ['mcp1p', 'mcp3p', 'agent', 'api']);
+  assert.deepEqual(T.targetsFor('HI', ['agent-gateway', 'agent-gateway-xaa', 'agent-gateway-xaa-atlassian']), ['mcp1p', 'mcp3p', 'agent', 'api']);
   assert.equal(T.authFlows(['authp-cimd']).length, 3);
 });
 
@@ -60,13 +60,13 @@ test('filtering narrows identities/patterns and normalizeNav drops stale selecti
 
 test('flow counts per target match the design diagram', () => {
   const n = (i, t) => T.countFor(i, t, ['sts-github']);
-  assert.deepEqual(['mcp1p', 'mcp3p', 'agent', 'api', 'gateway'].map((t) => n('HI', t)), [3, 3, 5, 2, 2]);
-  assert.deepEqual(['mcp1p', 'mcp3p', 'agent', 'api', 'gateway'].map((t) => n('NHI', t)), [1, 0, 3, 4, 0]);
+  assert.deepEqual(['mcp1p', 'mcp3p', 'agent', 'api', 'gateway'].map((t) => n('HI', t)), [3, 3, 6, 3, 3]);
+  assert.deepEqual(['mcp1p', 'mcp3p', 'agent', 'api', 'gateway'].map((t) => n('NHI', t)), [1, 0, 4, 5, 0]);
 });
 
 test('A2A filter selects the agent-to-agent flows and survives the URL', () => {
-  assert.deepEqual(T.flowsFor('HI', 'agent', [], 'A2A').map((f) => f.id), ['hi-a2a', 'hi-a2a-secrets', 'hi-a2a-service-account', 'hi-a2a-sts-atlassian', 'hi-a2a-xaa-atlassian']);
+  assert.deepEqual(T.flowsFor('HI', 'agent', [], 'A2A').map((f) => f.id), ['hi-a2a', 'hi-a2a-secrets', 'hi-a2a-service-account', 'hi-a2a-sts-atlassian', 'hi-a2a-xaa-atlassian', 'hi-a2a-api']);
   assert.equal(T.flowsFor('HI', 'mcp1p', [], 'A2A').length, 0);
-  assert.equal(T.mechCount('A2A'), 8);
+  assert.equal(T.mechCount('A2A'), 10);
   assert.equal(T.parseHash('#/use-case?m=A2A').mech, 'A2A');
 });

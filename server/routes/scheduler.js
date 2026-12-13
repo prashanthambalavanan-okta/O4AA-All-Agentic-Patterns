@@ -7,6 +7,8 @@ import { runServiceFlow, runNhiA2aFlow, runNhiA2aCredentialFlow, runAtlassianFlo
 // (cron, a CI job, curl) can drive it exactly like the in-app "Start schedule" panel.
 const SCHEDULABLE_FLOWS = {
   'client-credentials': ['get_inventory_details', 'get_last_5_shipments'],
+  'client-credentials-api': ['get_inventory_details', 'get_last_5_shipments'],
+  'nhi-a2a-api': ['get_customer_arr', 'get_customer_payment_details'],
   'nhi-a2a': ['get_customer_arr', 'get_customer_payment_details'],
   'nhi-a2a-secrets': ['get_customer_arr', 'get_customer_payment_details'],
   'nhi-a2a-service-account': ['get_customer_arr', 'get_customer_payment_details'],
@@ -34,6 +36,10 @@ router.post('/scheduler/run', async (req, res) => {
     const answer =
       flow === 'nhi-a2a'
         ? await runNhiA2aFlow(tool, steps)
+        : flow === 'nhi-a2a-api'
+        ? await runNhiA2aFlow(tool, steps, { api: true })
+        : flow === 'client-credentials-api'
+        ? await runServiceFlow(tool, steps, { api: true })
         : flow === 'nhi-a2a-secrets' || flow === 'nhi-a2a-service-account'
         ? await runNhiA2aCredentialFlow(flow, tool, steps)
         : flow === 'secrets-atlassian'

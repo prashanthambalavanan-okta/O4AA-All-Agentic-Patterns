@@ -23,19 +23,19 @@ export const STATUS = {
 
 export const MECHS = {
   sts: {
-    name: 'Brokered Consent (3P)',
+    name: '3P Brokered Consent',
     short: 'STS',
     about:
       'Okta brokers the user’s consent with a third-party SaaS and keeps the grant. The agent exchanges the user’s token at Okta (STS token exchange) for a token the SaaS accepts, so the agent never runs the SaaS OAuth dance itself.',
   },
   xaa3p: {
-    name: 'Cross App Access (3P)',
+    name: '3P Cross App Access',
     short: 'XAA',
     about:
       'Cross-App Access to a third-party app that trusts Okta as an identity-assertion issuer. The agent exchanges the user’s token for an id-JAG and redeems it at the SaaS authorization server for its own access token. No consent screen.',
   },
   xaa1p: {
-    name: 'Cross App Access (1P)',
+    name: '1P Cross App Access',
     short: 'XAA',
     about:
       'Cross-App Access to a resource you host. The agent exchanges its subject token for an id-JAG, redeems it at the resource’s Okta authorization server for an access token, and the MCP validates that token.',
@@ -55,10 +55,11 @@ export const MECHS = {
   bearer: {
     name: 'OAuth Bearer',
     short: 'OAuth',
-    about: 'The resource accepts a standard OAuth bearer access token issued for it.',
+    about:
+      'The resource is a REST API that accepts a standard OAuth bearer access token. The agent gets that token exactly as for a 1P MCP — Cross-App Access (id-JAG → access token) — and the API validates it like any resource server: signature, issuer and required scopes.',
   },
-  pw: { name: 'Privileged Worker (user token)', short: 'Roadmap', about: 'On the roadmap. Details will be added here.' },
-  wag: { name: 'Workload Auth Grant (WAG)', short: 'Roadmap', about: 'On the roadmap. Details will be added here.' },
+  pw: { name: 'Privileged Worker', short: 'Roadmap', about: 'On the roadmap. Details will be added here.' },
+  wag: { name: 'Workload AuthZ Grant', short: 'Roadmap', about: 'On the roadmap. Details will be added here.' },
 };
 
 export const LANES = [
@@ -67,9 +68,9 @@ export const LANES = [
   { id: 'agent2', label: 'L3', title: 'Agent 2' },
   { id: 'gateway', label: 'L4', title: 'Okta Gateway' },
   { id: 'cgw', label: 'L4b', title: 'Customer API Gateway' },
-  { id: 'type', label: 'L5a', title: 'Resource type', sub: 'MCP or API' },
-  { id: 'mech', label: 'L5b', title: 'Authorization mechanism', sub: 'How the agent gets a token' },
-  { id: 'res', label: 'L5c', title: 'Resource', sub: 'The app or service reached' },
+  { id: 'type', label: 'L5a', title: 'Resource type' },
+  { id: 'mech', label: 'L5b', title: 'Authorization mechanism' },
+  { id: 'res', label: 'L5c', title: 'Resource' },
 ];
 
 const VIA = {
@@ -89,49 +90,48 @@ const leaf = (name, status, flows = [], note) => ({ kind: 'leaf', name, status, 
 const mech = (key, status, leaves = null, flows = []) => ({ kind: 'mech', mech: key, name: MECHS[key].name, status, leaves, flows });
 const group = (name, status, mechs) => ({ kind: 'group', name, status, mechs });
 
-const SELF_HOSTED = 'Self Hosted MCP (1P)';
+const SELF_HOSTED = '1P Self Hosted MCP';
 
 const HI_BANDS = {
   agent: [
     group('MCP', 'none', [
-      mech('sts', 'live', [leaf('GitHub', 'none', ['sts-github']), leaf('Slack', 'none'), leaf('Atlassian', 'live', ['sts-atlassian'])]),
+      mech('xaa1p', 'live', [leaf(SELF_HOSTED, 'live', ['xaa', 'xaa-webapp', 'hi-saml'])]),
       mech('xaa3p', 'live', [
         leaf('Atlassian', 'live', ['xaa-atlassian']),
-        leaf('Datadog', 'none'),
         leaf('Google Cloud', 'live', ['xaa-gcp'], 'Google Cloud via Workload Identity Federation (BigQuery and Workspace).'),
       ]),
-      mech('xaa1p', 'live', [leaf(SELF_HOSTED, 'live', ['xaa', 'xaa-webapp', 'hi-saml'])]),
+      mech('sts', 'live', [leaf('Atlassian', 'live', ['sts-atlassian'])]),
     ]),
-    group('API', 'none', [mech('secrets', 'live', null, ['secrets']), mech('sa', 'live', null, ['service-account']), mech('bearer', 'available')]),
+    group('API', 'none', [mech('secrets', 'live', null, ['secrets']), mech('sa', 'live', null, ['service-account']), mech('bearer', 'live', null, ['xaa-webapp-api'])]),
   ],
   a2a: [
     group('MCP', 'none', [
-      mech('sts', 'live', [leaf('GitHub', 'none'), leaf('Slack', 'none'), leaf('Atlassian', 'live', ['hi-a2a-sts-atlassian'])]),
-      mech('xaa3p', 'live', [leaf('Atlassian', 'live', ['hi-a2a-xaa-atlassian']), leaf('Datadog', 'none')]),
       mech('xaa1p', 'live', [leaf(SELF_HOSTED, 'live', ['hi-a2a'])]),
+      mech('xaa3p', 'live', [leaf('Atlassian', 'live', ['hi-a2a-xaa-atlassian'])]),
+      mech('sts', 'live', [leaf('Atlassian', 'live', ['hi-a2a-sts-atlassian'])]),
     ]),
-    group('API', 'none', [mech('secrets', 'live', null, ['hi-a2a-secrets']), mech('sa', 'live', null, ['hi-a2a-service-account']), mech('bearer', 'available')]),
+    group('API', 'none', [mech('secrets', 'live', null, ['hi-a2a-secrets']), mech('sa', 'live', null, ['hi-a2a-service-account']), mech('bearer', 'live', null, ['hi-a2a-api'])]),
   ],
   gateway: [
     group('MCP', 'none', [
-      mech('sts', 'live', [leaf('GitHub', 'none'), leaf('Slack', 'none'), leaf('Atlassian', 'live', ['agent-gateway', 'agent-gateway-xaa'])]),
-      mech('xaa3p', 'available', [leaf('Atlassian', 'none'), leaf('Datadog', 'none')]),
       mech('xaa1p', 'available', [leaf(SELF_HOSTED, 'none')]),
+      mech('xaa3p', 'live', [leaf('Atlassian', 'live', ['agent-gateway-xaa-atlassian'])]),
+      mech('sts', 'live', [leaf('Atlassian', 'live', ['agent-gateway', 'agent-gateway-xaa'])]),
     ]),
     group('API', 'roadmap', [mech('secrets', 'roadmap'), mech('sa', 'roadmap'), mech('bearer', 'roadmap')]),
   ],
 };
 
 const nhiDirect = (flows) => [
-  group('MCP', 'none', [mech('pw', 'roadmap'), mech('wag', 'roadmap'), mech('xaa1p', 'live', [leaf(SELF_HOSTED, 'live', flows.mcp)])]),
-  group('API', 'none', [mech('secrets', 'live', null, flows.secrets), mech('sa', 'live', null, flows.sa), mech('bearer', 'available')]),
+  group('MCP', 'none', [mech('xaa1p', 'live', [leaf(SELF_HOSTED, 'live', flows.mcp)]), mech('pw', 'roadmap'), mech('wag', 'roadmap')]),
+  group('API', 'none', [mech('secrets', 'live', null, flows.secrets), mech('sa', 'live', null, flows.sa), mech('bearer', 'live', null, flows.bearer)]),
 ];
 
 const NHI_BANDS = {
-  agent: nhiDirect({ mcp: ['client-credentials'], secrets: ['nhi-secrets', 'secrets-atlassian', 'secrets-atlassian-token'], sa: ['nhi-service-account'] }),
-  a2a: nhiDirect({ mcp: ['nhi-a2a'], secrets: ['nhi-a2a-secrets'], sa: ['nhi-a2a-service-account'] }),
+  agent: nhiDirect({ mcp: ['client-credentials'], secrets: ['nhi-secrets', 'secrets-atlassian', 'secrets-atlassian-token'], sa: ['nhi-service-account'], bearer: ['client-credentials-api'] }),
+  a2a: nhiDirect({ mcp: ['nhi-a2a'], secrets: ['nhi-a2a-secrets'], sa: ['nhi-a2a-service-account'], bearer: ['nhi-a2a-api'] }),
   gateway: [
-    group('MCP', 'future', [mech('sts', 'future'), mech('xaa3p', 'future'), mech('xaa1p', 'future', [leaf(SELF_HOSTED, 'future')])]),
+    group('MCP', 'future', [mech('xaa1p', 'future', [leaf(SELF_HOSTED, 'future')]), mech('xaa3p', 'future'), mech('sts', 'future')]),
     group('API', 'future', [mech('secrets', 'future'), mech('sa', 'future'), mech('bearer', 'future')]),
   ],
 };
@@ -140,7 +140,7 @@ const chain = (status, plugin, leafStatus) => ({
   kind: 'chain',
   name: 'Customer API Gateway',
   status,
-  plugin: { name: 'Okta PDD Plugin', status: plugin },
+  plugin: { name: 'Okta Policy Decision Point Plugin', status: plugin },
   about: 'Gateway chaining: the Okta Agent Gateway forwards to the customer’s existing API gateway, which fronts its own MCP servers and APIs. An Okta plugin on that gateway is on the roadmap.',
   leaves: [leaf('MCP', leafStatus), leaf('API', leafStatus)],
 });

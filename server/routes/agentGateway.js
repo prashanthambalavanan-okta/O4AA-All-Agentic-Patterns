@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { redeemGatewayCode } from '../xaa/agentGateway.js';
+import { redeemGatewayCode, GATEWAY_SESSION_KEYS } from '../xaa/agentGateway.js';
 
 // Okta Agent Gateway — redirect target of the sign-in the agent starts after discovering the
 // gateway's authorization server. Stores the gateway access token in the session and tells
@@ -15,8 +15,13 @@ const page = (res, title, body) =>
   );
 
 router.get('/agent-gateway/callback', async (req, res) => {
-  const gw = req.session.gateway;
   const { code, state, error, error_description: desc } = req.query;
+  // Both gateway flows share this redirect URI; the pending sign-in's state says which one.
+  const key =
+    GATEWAY_SESSION_KEYS.find((k) => req.session[k]?.pending && req.session[k].pending.state === state) ||
+    GATEWAY_SESSION_KEYS.find((k) => req.session[k]?.pending) ||
+    'gateway';
+  const gw = req.session[key];
   if (!gw?.pending) return page(res.status(400), 'Sign-in not recognised', 'No sign-in is in progress for this session. Go back to the agent and click “List tools”.');
   if (error) return page(res.status(400), 'Sign-in failed', `${error}${desc ? `: ${desc}` : ''}`);
   if (!code || state !== gw.pending.state) return page(res.status(400), 'Sign-in failed', 'The state did not match. Go back to the agent and start again.');
@@ -24,10 +29,10 @@ router.get('/agent-gateway/callback', async (req, res) => {
   const r = await redeemGatewayCode(gw, String(code));
   if (r.step) gw.authSteps.push(r.step);
   if (!r.ok) {
-    req.session.gateway = { ...gw, pending: undefined };
+    req.session[key] = { ...gw, pending: undefined };
     return page(res.status(502), 'Token request failed', r.error);
   }
-  req.session.gateway = {
+  req.session[key] = {
     token: r.accessToken,
     expiresAt: Date.now() + r.expiresIn * 1000,
     authSteps: gw.authSteps,
