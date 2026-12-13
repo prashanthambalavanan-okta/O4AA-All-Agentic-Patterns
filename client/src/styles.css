@@ -694,7 +694,7 @@ body {
 .pm-how strong { display: block; color: var(--ink); font-size: 13px; margin-bottom: 1px; }
 .pm-note { display: inline-block; margin-top: 8px; align-self: flex-start; font-size: 12.5px; font-weight: 600; color: var(--ink2); background: #f3f4f7; border: 1px dashed #c3c9d8; border-radius: 8px; padding: 6px 12px; }
 .pm-grid {
-  position: relative; display: grid;
+  position: relative; display: grid; align-self: center;
   grid-template-columns: var(--w1) var(--w2) var(--w3) var(--w4) var(--w5) var(--w6) var(--w7) var(--w8);
   grid-template-rows: auto auto repeat(3, auto) auto;
   row-gap: 10px;
