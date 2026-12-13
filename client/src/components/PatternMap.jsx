@@ -101,13 +101,15 @@ function useConnectors(ref, deps) {
       const plain = (d, k) => paths.push({ d, k });
 
       // Left side: who → agent, the agent's branches to Agent 2 and the gateway, chaining.
-      arrow(elbow(who.r, who.y, agent.l - 2, agent.y, agent.l - 14), 'who');
-      // Each trunk drops halfway between a box and the next lane, so it never touches a box edge.
-      const t1 = (agent.r + agent2.l) / 2;
-      const t2 = (agent2.r + gw.l) / 2;
-      arrow(elbow(agent.r, agent.y, agent2.l - 2, agent2.y, t1), 'a-a2');
-      arrow(elbow(agent.r, agent.y, gw.l - 2, gw.y - 6, t1), 'a-gw');
-      arrow(elbow(agent2.r, agent2.y, gw.l - 2, gw.y + 6, t2), 'a2-gw');
+      arrow(elbow(who.r, who.y, agent.l - GAP, agent.y, agent.l - 14), 'who');
+      // The agent's trunk drops just right of its box, leaving a run before Agent 2's arrowhead.
+      const t1 = Math.min(agent.r + 8, agent2.l - 16);
+      arrow(elbow(agent.r, agent.y, agent2.l - GAP, agent2.y, t1), 'a-a2');
+      // Agent 2 drops from its own bottom edge; the agent's line and Agent 2's merge on the
+      // gateway's centre line and share one arrowhead into it.
+      const ax = (agent2.l + agent2.r) / 2;
+      arrow(elbow(agent.r, agent.y, gw.l - GAP, gw.y, t1), 'a-gw');
+      plain(`M${ax} ${agent2.b}V${gw.y}`, 'a2-gw');
       const gx = (gw.l + gw.r) / 2;
       arrow(`M${gx} ${gw.b}V${cgw.y}H${cgw.l - 2}`, 'gw-c', { label: 'Gateway chaining', lx: gx - 6, ly: (gw.b + cgw.y) / 2 + 4, anchor: 'end' });
 
