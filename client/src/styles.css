@@ -768,6 +768,8 @@ body {
 
 .pm-legend { display: flex; justify-content: center; gap: 22px; flex-wrap: wrap; font-size: 12px; color: var(--ink2); padding-top: 6px; border-top: 1px solid var(--line); }
 .pm-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.pm-leg-sep { width: 1px; height: 14px; background: var(--line); }
+.pm-party { font-size: 10.5px; font-weight: 800; color: var(--ink); background: #f3f4f7; border: 1.5px solid #b6bdcc; border-radius: 5px; padding: 1px 6px; }
 .pm-sw { width: 22px; height: 13px; border-radius: 4px; border: 1.5px solid; display: inline-block; }
 .pm-sw-ct { min-width: 17px; height: 17px; border-radius: 9px; background: var(--good); color: #fff; font-size: 10px; font-weight: 700; font-style: normal; display: grid; place-items: center; }
 
@@ -874,3 +876,15 @@ body {
 .fb-tester { font-size: 12px; font-weight: 600; color: var(--ink2); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; }
 .fb-tester:hover { color: var(--ink); border-color: #b6bdcc; }
 .fb-go { font-size: 12px; font-weight: 700; color: var(--c); }
+
+/* fit the whole map in the viewport */
+.pm { padding-top: 8px; padding-bottom: 8px; }
+.pm-wrap { gap: 6px; }
+.pm-head { padding-bottom: 6px; }
+.pm-grid { row-gap: 4px; }
+.pm-band { row-gap: 3px; padding: 3px 0; }
+.pm-c { min-height: 20px; }
+.pm-chip { min-height: 19px; padding: 1px 8px; font-size: 11px; }
+.pm-cell { padding: 4px 6px; }
+.pm-lane { padding-bottom: 2px; }
+.pm-legend { padding-top: 4px; gap: 6px 14px; font-size: 11.5px; }

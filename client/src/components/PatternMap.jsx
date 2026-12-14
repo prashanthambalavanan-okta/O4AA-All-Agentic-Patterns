@@ -171,11 +171,16 @@ function Legend({ identity }) {
     live: 'Integration exists – set up in demo app',
     available: 'Integration exists – not set up in demo app',
     roadmap: 'On roadmap',
-    future: 'Applicable after Agent Gateway support for non-human identity',
+    future: 'After Agent Gateway NHI support',
   };
   return (
-    <div className="pm-legend">
-      {keys.map((k) => <span key={k}><i className={`pm-sw st-${k}`} />{text[k]}</span>)}
+    <div className="pm-legend-wrap">
+      <div className="pm-legend">
+        {keys.map((k) => <span key={k}><i className={`pm-sw st-${k}`} />{text[k]}</span>)}
+        <span className="pm-leg-sep" aria-hidden="true" />
+        <span><b className="pm-party">1P</b>First party – you build and host</span>
+        <span><b className="pm-party">3P</b>Third party – another vendor’s SaaS (e.g. Atlassian)</span>
+      </div>
     </div>
   );
 }
