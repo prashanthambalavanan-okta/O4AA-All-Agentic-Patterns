@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { MAPS, LANES, STATUS, MECHS, nodeId, flowsUnder, slug } from '../patternMap.js';
+import { visibleMap, LANES, STATUS, MECHS, nodeId, flowsUnder, slug } from '../patternMap.js';
 import { FLOWS } from '../flows.js';
 import { flowTitle } from '../taxonomy.js';
 
@@ -94,7 +94,7 @@ function useConnectors(ref, deps) {
       };
       const q = (sel, scope = root) => box(scope.querySelector(sel));
       const [who, agent, agent2, gw, cgw] = ['who', 'agent', 'agent2', 'gateway', 'cgw'].map((a) => q(`[data-a="${a}"]`));
-      if (!who || !agent || !agent2 || !gw || !cgw) return;
+      if (!who || !agent || !agent2) return;
       const paths = [];
       const dots = [];
       const arrow = (d, k, extra) => paths.push({ d, k, arrow: true, ...extra });
@@ -108,10 +108,14 @@ function useConnectors(ref, deps) {
       // Agent 2 drops from its own bottom edge; the agent's line and Agent 2's merge on the
       // gateway's centre line and share one arrowhead into it.
       const ax = (agent2.l + agent2.r) / 2;
-      arrow(elbow(agent.r, agent.y, gw.l - GAP, gw.y, t1), 'a-gw');
-      plain(`M${ax} ${agent2.b}V${gw.y}`, 'a2-gw');
-      const gx = (gw.l + gw.r) / 2;
-      arrow(`M${gx} ${gw.b}V${cgw.y}H${cgw.l - 2}`, 'gw-c', { label: 'Gateway chaining', lx: gx - 6, ly: (gw.b + cgw.y) / 2 + 4, anchor: 'end' });
+      if (gw) {
+        arrow(elbow(agent.r, agent.y, gw.l - GAP, gw.y, t1), 'a-gw');
+        plain(`M${ax} ${agent2.b}V${gw.y}`, 'a2-gw');
+      }
+      if (gw && cgw) {
+        const gx = (gw.l + gw.r) / 2;
+        arrow(`M${gx} ${gw.b}V${cgw.y}H${cgw.l - 2}`, 'gw-c', { label: 'Gateway chaining', lx: gx - 6, ly: (gw.b + cgw.y) / 2 + 4, anchor: 'end' });
+      }
 
       // Right side, per band.
       const src = { agent, a2a: agent2, gateway: gw, chain: cgw };
@@ -165,8 +169,8 @@ function useConnectors(ref, deps) {
   return geo;
 }
 
-function Legend({ identity }) {
-  const keys = identity === 'NHI' ? ['live', 'available', 'roadmap', 'future'] : ['live', 'available', 'roadmap'];
+function Legend({ identity, showRoadmap }) {
+  const keys = !showRoadmap ? ['live', 'available'] : identity === 'NHI' ? ['live', 'available', 'roadmap', 'future'] : ['live', 'available', 'roadmap'];
   const text = {
     live: 'Integration exists – set up in demo app',
     available: 'Integration exists – not set up in demo app',
@@ -185,10 +189,18 @@ function Legend({ identity }) {
   );
 }
 
+const ROADMAP_KEY = 'pm-show-roadmap';
+
 export default function PatternMap({ identity, onOpen, hiddenFlows = [] }) {
-  const map = MAPS[identity];
+  // Off by default: only what is supported today (green and yellow) is shown.
+  const [showRoadmap, setShowRoadmap] = useState(() => sessionStorage.getItem(ROADMAP_KEY) === '1');
+  const toggleRoadmap = (on) => {
+    setShowRoadmap(on);
+    sessionStorage.setItem(ROADMAP_KEY, on ? '1' : '0');
+  };
+  const map = visibleMap(identity, showRoadmap);
   const ref = useRef(null);
-  const geo = useConnectors(ref, [identity, hiddenFlows.join()]);
+  const geo = useConnectors(ref, [identity, hiddenFlows.join(), showRoadmap]);
   const actor = identity === 'NHI' ? 'nhi' : 'hi';
   const open = (id) => onOpen(id);
 
@@ -204,6 +216,11 @@ export default function PatternMap({ identity, onOpen, hiddenFlows = [] }) {
           <li><b>2</b>Click any box for details</li>
           <li><b>3</b><span className="pm-how-live">Green</span>boxes have flows you can run live</li>
         </ol>
+        <label className="switch pm-roadmap-toggle">
+          <input type="checkbox" checked={showRoadmap} onChange={(e) => toggleRoadmap(e.target.checked)} />
+          <span className="switch-track"><span className="switch-thumb" /></span>
+          <span>Show roadmap</span>
+        </label>
         {map.note && <div className="pm-note">{map.note}</div>}
       </header>
       <div className="pm-grid" ref={ref}>
@@ -231,33 +248,33 @@ export default function PatternMap({ identity, onOpen, hiddenFlows = [] }) {
             AI Agent 2<small>A2A</small>
           </button>
         </div>
-        <div className="pm-cell" style={{ gridColumn: 4, gridRow: 5 }}>
+        {map.showGateway && <div className="pm-cell" style={{ gridColumn: 4, gridRow: 5 }}>
           <button type="button" className={`pm-node pm-gw st-${map.gatewayStatus}`} data-a="gateway" onClick={() => open(nodeId(identity, 'gateway'))}
             title={tip(map.gatewayStatus, flowsUnder(nodeId(identity, 'gateway'), hiddenFlows))}>
             Okta Agent Gateway
           </button>
-        </div>
-        <div className="pm-cell" style={{ gridColumn: 5, gridRow: 6 }}>
+        </div>}
+        {map.showChain && <div className="pm-cell" style={{ gridColumn: 5, gridRow: 6 }}>
           <div className="pm-cgw-wrap">
-            <span className={`pm-plugin st-${map.chain.plugin.status}`} title={STATUS[map.chain.plugin.status]?.label}>{map.chain.plugin.name}</span>
+            {map.showPlugin && <span className={`pm-plugin st-${map.chain.plugin.status}`} title={STATUS[map.chain.plugin.status]?.label}>{map.chain.plugin.name}</span>}
             <button type="button" className={`pm-node pm-cgw st-${map.chain.status}`} data-a="cgw" onClick={() => open(nodeId(identity, 'chain'))}
               title={STATUS[map.chain.status]?.label}>
               Customer API Gateway
             </button>
           </div>
-        </div>
+        </div>}
 
-        {['agent', 'a2a', 'gateway'].map((via, i) => (
+        {['agent', 'a2a', 'gateway'].map((via, i) => map.bands[via] && (
           <Band key={via} identity={identity} via={via} groups={map.bands[via]} hidden={hiddenFlows} onOpen={open} row={i + 3} />
         ))}
-        <div className="pm-band pm-chainband" data-band="chain" style={{ gridColumn: '6 / 9', gridRow: 6 }}>
+        {map.showChain && <div className="pm-band pm-chainband" data-band="chain" style={{ gridColumn: '6 / 9', gridRow: 6 }}>
           {map.chain.leaves.map((l, i) => (
             <div key={l.name} className="pm-c pm-ca" style={{ gridColumn: 1, gridRow: i + 1 }}>
               <Chip id={nodeId(identity, 'chain', slug(l.name))} label={l.name} status={l.status} kind="group" hidden={hiddenFlows} onOpen={open} w={`g${i}`} />
             </div>
           ))}
           <div className="pm-c pm-own" style={{ gridColumn: '2 / 4', gridRow: '1 / span 2' }}>Mechanism and resources are set by your own API gateway</div>
-        </div>
+        </div>}
 
         <svg className="pm-wires" width={geo.w} height={geo.h} aria-hidden="true">
           <defs>
@@ -273,7 +290,7 @@ export default function PatternMap({ identity, onOpen, hiddenFlows = [] }) {
           {geo.paths.filter((p) => p.label).map((p) => <text key={`${p.k}-l`} x={p.lx} y={p.ly} textAnchor={p.anchor || 'start'}>{p.label}</text>)}
         </svg>
       </div>
-      <Legend identity={identity} />
+      <Legend identity={identity} showRoadmap={showRoadmap} />
       </div>
     </div>
   );

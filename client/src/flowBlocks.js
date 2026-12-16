@@ -44,6 +44,7 @@ export const POS = {
   'authp-secret': XAA_POS,
   'authp-public': XAA_POS,
   'authp-cimd': XAA_POS,
+  'authp-spiffe': { ...XAA_POS, SP: [0, 2] },
 };
 
 const LABELS = {

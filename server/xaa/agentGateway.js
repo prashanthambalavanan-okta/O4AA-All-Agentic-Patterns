@@ -417,9 +417,9 @@ async function gatewayMcp(token, steps, intent, onUnauthorized = () => '', c = c
   return { answer: `Result of ${short}:\n\n${text.length > 2000 ? `${text.slice(0, 2000)}\n… (truncated — see the last step)` : text}`, tools };
 }
 
-// ── Okta Agent Gateway — Cross-App Access (Login as Web App) ──
+// ── Okta Agent Gateway — Cross-App Access (Initiate with access_token) ──
 //
-//   Same shape as "HI - Cross-App Access (Login as Web App)", with the gateway as the target:
+//   Same shape as "HI - Cross-App Access (Initiate with access_token)", with the gateway as the target:
 //     T0/T1  web app login (prepended by the client) → web app access_token
 //     T2     token exchange at the ORG token endpoint → ID-JAG (audience = gateway AS issuer)
 //     T3     jwt-bearer ID-JAG → gateway access token (gateway AS token endpoint)

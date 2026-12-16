@@ -165,6 +165,45 @@ export const MAPS = {
   },
 };
 
+// ── roadmap filter ──
+/** Statuses that are not supported today; hidden unless "Show roadmap" is on. */
+export const ROADMAP_STATUSES = ['roadmap', 'future'];
+const supported = (s) => !ROADMAP_STATUSES.includes(s);
+
+/**
+ * The map as rendered: with `showRoadmap` off, drops every roadmap/future box (groups,
+ * mechanisms, resources), the gateway lane when the gateway itself is not supported, and
+ * the chaining plugin when it is roadmap.
+ */
+export function visibleMap(identity, showRoadmap) {
+  const map = MAPS[identity];
+  if (showRoadmap) return { ...map, showGateway: true, showChain: true, showPlugin: true };
+  const showGateway = supported(map.gatewayStatus);
+  const bands = {};
+  for (const [via, groups] of Object.entries(map.bands)) {
+    if (via === 'gateway' && !showGateway) continue;
+    bands[via] = groups
+      .filter((g) => supported(g.status))
+      .map((g) => ({
+        ...g,
+        mechs: g.mechs
+          .filter((m) => supported(m.status))
+          .map((m) => (m.leaves ? { ...m, leaves: m.leaves.filter((l) => supported(l.status)) } : m)),
+      }))
+      .filter((g) => g.mechs.length);
+  }
+  const showChain = showGateway && supported(map.chain.status);
+  return {
+    ...map,
+    bands,
+    note: null,
+    showGateway,
+    showChain,
+    showPlugin: supported(map.chain.plugin.status),
+    chain: { ...map.chain, leaves: map.chain.leaves.filter((l) => supported(l.status)) },
+  };
+}
+
 // ── ids, lookup, paths ──
 export const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 

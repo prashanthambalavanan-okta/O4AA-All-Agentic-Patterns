@@ -44,6 +44,7 @@ export const FLOW_AUTH_CONTEXT = {
   'authp-secret': 'authp',
   'authp-public': 'authp',
   'authp-cimd': 'authp',
+  'authp-spiffe': 'authp',
 };
 
 // Returns null when the caller is authenticated for this flow, otherwise the JSON

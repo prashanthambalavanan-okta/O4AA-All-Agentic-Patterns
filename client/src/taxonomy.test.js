@@ -18,7 +18,7 @@ test('counts add up and the gateway target is HI-only', () => {
 test('hidden flows are excluded and empty patterns disappear', () => {
   assert.ok(!T.flowsFor('HI', 'mcp3p', ['sts-github']).some((f) => f.id === 'sts-github'));
   assert.deepEqual(T.targetsFor('HI', ['agent-gateway', 'agent-gateway-xaa', 'agent-gateway-xaa-atlassian', 'agent-gateway-xaa-1p']), ['mcp1p', 'mcp3p', 'agent', 'api']);
-  assert.equal(T.authFlows(['authp-cimd']).length, 3);
+  assert.equal(T.authFlows(['authp-cimd']).length, 4);
 });
 
 test('every flow derives a title, token path and steps', () => {

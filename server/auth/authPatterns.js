@@ -1,7 +1,7 @@
 // Authentication Patterns — login (T0/T1) for the four agents, plus the CIMD
 // client metadata document + JWKS this app publishes for the CIMD agent.
 //
-// "Login as agent": each agent is itself the OIDC client. It redirects the browser to
+// "Initiate with id_token": each agent is itself the OIDC client. It redirects the browser to
 // /authorize, receives the code at /api/authp/<pattern>/callback and redeems it with
 // its own client authentication (private_key_jwt / secret / none / CIMD).
 import { Router } from 'express';
@@ -9,7 +9,8 @@ import { Issuer, generators } from 'openid-client';
 import { config } from '../config.js';
 import { privateJwks, publicJwks } from '../util/privateKey.js';
 import { buildAuthorizeStep, buildLoginStep, promptParam, captureTokenRequests, takeSentTokenRequest } from './oidc.js';
-import { AUTH_PATTERN_IDS, getAgent, agentProblems, signingKid, authNote } from '../xaa/authPatternFlow.js';
+import { AUTH_PATTERN_IDS, getAgent, agentProblems, signingKid, authNote, postAs } from '../xaa/authPatternFlow.js';
+import { decodeJwt } from '../util/jwt.js';
 
 const ap = config.authPatterns;
 let issuerPromise = null;
@@ -35,6 +36,9 @@ async function getClient(agent) {
     response_types: ['code'],
     token_endpoint_auth_method: agent.tokenAuthMethod,
   };
+  // openid-client has no jwt-spiffe auth method; the SPIFFE agent is a public client to it
+  // (it only builds the /authorize URL) and the callback redeems the code itself.
+  if (agent.tokenAuthMethod === 'spiffe_jwt') metadata.token_endpoint_auth_method = 'none';
   let client;
   if (agent.tokenAuthMethod === 'private_key_jwt') {
     const kid = await signingKid(agent);
@@ -125,6 +129,7 @@ router.get('/authp/:pattern/callback', async (req, res) => {
 
     const client = await getClient(agent);
     const params = client.callbackParams(req);
+    if (agent.tokenAuthMethod === 'spiffe_jwt') return await spiffeCallback(req, res, agent, pkce, params);
     const tokenSet = await client.callback(
       agent.redirectUri,
       params,
@@ -164,6 +169,39 @@ router.get('/authp/:pattern/callback', async (req, res) => {
     res.redirect(`${config.appBaseUrl}/?authp=error`);
   }
 });
+
+// SPIFFE login: redeem the code ourselves so T1 carries the JWT-SVID as client_assertion
+// (client_assertion_type = jwt-spiffe). Then validate the id_token's nonce like openid-client.
+async function spiffeCallback(req, res, agent, pkce, params) {
+  if (params.error) throw new Error(`${params.error}: ${params.error_description || ''}`);
+  if (params.state !== pkce.state) throw new Error('state mismatch');
+  const t1 = await postAs(
+    agent,
+    { id: 'T1', title: `Agent Login (${agent.label})`, badge: 'ID Token', from: 'Agent', to: 'IdP', tokenField: 'id_token' },
+    ap.loginTokenUrl,
+    { grant_type: 'authorization_code', code: params.code, redirect_uri: agent.redirectUri, code_verifier: pkce.code_verifier }
+  );
+  const idToken = t1.ok ? t1.responseBody?.id_token : null;
+  const claims = idToken ? decodeJwt(idToken)?.payload : null;
+  if (!claims) {
+    console.error('SPIFFE agent login failed:', t1.step.response?.body);
+    return res.redirect(`${config.appBaseUrl}/?authp=error`);
+  }
+  if (claims.nonce !== pkce.nonce) throw new Error('id_token nonce mismatch');
+  const loginCfg = { ...agent, issuer: ap.issuer };
+  req.session.authp = {
+    ...(req.session.authp || {}),
+    [agent.id]: {
+      user: { sub: claims.sub, name: claims.name, email: claims.email },
+      idToken,
+      loginStep: [{ ...buildAuthorizeStep(loginCfg, pkce.authorizeUrl, pkce.state), note: authNote(agent, 'authorize') }, t1.step],
+    },
+  };
+  delete req.session.authpPkce;
+  const flow = req.session.pendingFlow;
+  delete req.session.pendingFlow;
+  return res.redirect(`${config.appBaseUrl}/?authp=success${flow ? `&flow=${encodeURIComponent(flow)}` : ''}`);
+}
 
 export { AUTH_PATTERN_IDS };
 export default router;

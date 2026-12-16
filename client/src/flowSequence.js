@@ -66,7 +66,7 @@ export function parseSequence(src) {
   });
   // A user's sign-in is drawn as User ⇢ the app they sign in to. The browser's /authorize
   // redirect (T0, User → Okta) is retargeted to whichever app redeems the code next (T1 → the
-  // same Okta): the agent itself, or the web app for "Login as Web App".
+  // same Okta): the agent itself, or the web app for "Initiate with access_token".
   const labelOf = Object.fromEntries(parts.map((x) => [x.id, x.label]));
   rows.forEach((r, i) => {
     if (!r.step || r.from !== user) return;

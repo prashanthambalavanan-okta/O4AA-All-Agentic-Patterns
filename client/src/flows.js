@@ -7,8 +7,8 @@ const INVENTORY_SUGGESTIONS = [
 export const FLOWS = {
   xaa: {
     id: 'xaa',
-    name: 'HI - Cross-App Access (Login as agent)',
-    cardSuffix: '(Login as agent)',
+    name: 'HI - Cross-App Access (Initiate with id_token)',
+    cardSuffix: '(Initiate with id_token)',
     note: 'Using subject id_token',
     tagline: 'Agent → id-JAG → Resource Access Token → Protected MCP',
     description:
@@ -18,8 +18,8 @@ export const FLOWS = {
   },
   'xaa-webapp': {
     id: 'xaa-webapp',
-    name: 'HI - Cross-App Access (Login as Web App)',
-    cardSuffix: '(Login as Web App)',
+    name: 'HI - Cross-App Access (Initiate with access_token)',
+    cardSuffix: '(Initiate with access_token)',
     note: 'Using subject access_token',
     tagline: 'Web App → id-JAG → Resource Access Token → Protected MCP',
     description:
@@ -30,8 +30,8 @@ export const FLOWS = {
   },
   'xaa-webapp-api': {
     id: 'xaa-webapp-api',
-    name: 'HI - OAuth Bearer API (Login as Web App)',
-    cardSuffix: '(Login as Web App)',
+    name: 'HI - OAuth Bearer API (Initiate with OIDC web app)',
+    cardSuffix: '(Initiate with OIDC web app)',
     note: 'Using subject access_token',
     tagline: 'Web App → id-JAG → Resource Access Token → Inventory API (Bearer)',
     description:
@@ -42,7 +42,7 @@ export const FLOWS = {
   },
   'hi-saml': {
     id: 'hi-saml',
-    name: 'HI - Cross-App Access (Login with a SAML app)',
+    name: 'HI - Cross-App Access (Initiate with SAML assertion)',
     tagline: 'SAML SSO → Refresh Token → id-JAG → Resource Access Token → Protected MCP',
     description:
       'The user signs in with a SAML app (IdP-initiated); Okta posts the assertion to the agent. The agent exchanges the SAML assertion for a refresh token, the refresh token for an id-JAG, then a resource access token, and calls the inventory MCP.',
@@ -543,8 +543,8 @@ export const FLOWS = {
   },
   'agent-gateway-xaa': {
     id: 'agent-gateway-xaa',
-    name: 'Okta Agent Gateway - Cross-App Access (Login as Web App)',
-    cardSuffix: '(Login as Web App)',
+    name: 'Okta Agent Gateway - Cross-App Access (Initiate with access_token)',
+    cardSuffix: '(Initiate with access_token)',
     note: 'Using subject access_token',
     tagline: 'Web App → id-JAG → Gateway Access Token → Gateway tools/list',
     description:
@@ -562,13 +562,13 @@ export const FLOWS = {
 
 // ── Authentication Patterns ──
 // Four agents, one per client-authentication method. Every one runs the same
-// "HI - Cross-App Access (Login as agent)" chain: the agent is the OIDC client
+// "HI - Cross-App Access (Initiate with id_token)" chain: the agent is the OIDC client
 // (T0/T1), then T2 id-JAG and T3 resource token — all authenticated the same way.
 const authPattern = (pattern, fields) => ({
   id: `authp-${pattern}`,
   authContext: 'authp',
   authPattern: pattern,
-  note: 'Login as agent · subject id_token',
+  note: 'Initiate with id_token',
   // These cards compare client authentication, not agent/resource ownership.
   hideParties: true,
   suggestions: INVENTORY_SUGGESTIONS,
@@ -618,6 +618,19 @@ export const AUTH_PATTERN_FLOWS = {
     usage: {
       label: 'Open-ecosystem agents',
       examples: 'Third-party MCP clients and AI apps not pre-registered in Okta',
+    },
+  }),
+  'authp-spiffe': authPattern('spiffe', {
+    name: 'SPIFFE (Workload Identity)',
+    tagline: 'JWT-SVID (jwt-spiffe) → id-JAG → Resource Access Token → Protected MCP',
+    description:
+      'The agent has no key or secret registered in Okta. SPIRE attests the workload and issues a short-lived JWT-SVID (spiffe://…); the agent sends it as its client_assertion and Okta verifies it against the trusted SPIFFE trust domain.',
+    accent: '#0ea5e9',
+    // The Tester has no SPIFFE (jwt-spiffe) client authentication.
+    noTester: true,
+    usage: {
+      label: 'Attested workloads',
+      examples: 'Agents on Kubernetes, VMs or cloud instances attested by SPIRE — no static credentials',
     },
   }),
 };

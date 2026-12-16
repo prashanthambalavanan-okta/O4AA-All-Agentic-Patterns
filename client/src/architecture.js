@@ -1760,9 +1760,9 @@ export const ARCHITECTURE = {
 
   'agent-gateway-xaa': {
     summary:
-      'The same shape as HI - Cross-App Access (Login as Web App), with the Okta Agent Gateway as the target. The user signs in to a separate web app, which keeps its access token server-side. The agent exchanges that access token at the org authorization server for an id-JAG whose audience is the gateway’s authorization server, then redeems the id-JAG there with the jwt-bearer grant for a gateway access token. With that token it lists the tools the gateway exposes (tools/list on the gateway MCP endpoint). Prerequisites: the agent has a managed connection to the gateway authorization server, and that server’s access policy allows the agent, the jwt-bearer grant and the requested scope; the login authorization server must differ from the gateway authorization server.',
+      'The same shape as HI - Cross-App Access (Initiate with access_token), with the Okta Agent Gateway as the target. The user signs in to a separate web app, which keeps its access token server-side. The agent exchanges that access token at the org authorization server for an id-JAG whose audience is the gateway’s authorization server, then redeems the id-JAG there with the jwt-bearer grant for a gateway access token. With that token it lists the tools the gateway exposes (tools/list on the gateway MCP endpoint). Prerequisites: the agent has a managed connection to the gateway authorization server, and that server’s access policy allows the agent, the jwt-bearer grant and the requested scope; the login authorization server must differ from the gateway authorization server.',
     steps: [
-      { id: 'T0', title: 'Authorization Request (Web App)', from: 'User (browser)', to: 'Okta (login AS)', description: 'The web app’s /authorize redirect (code + PKCE) — identical to the Login as Web App flow.' },
+      { id: 'T0', title: 'Authorization Request (Web App)', from: 'User (browser)', to: 'Okta (login AS)', description: 'The web app’s /authorize redirect (code + PKCE) — identical to the Initiate with access_token flow.' },
       { id: 'T1', title: 'Web App Login', from: 'Web App', to: 'Okta (login AS)', description: 'The web app redeems the code at /token and keeps the access_token server-side. This access token is the subject of the id-JAG exchange.' },
       { id: 'T2', title: 'ID-JAG Request for Agent Gateway', from: 'Agent', to: 'Okta (Org AS)', description: 'RFC 8693 at the org authorization server token endpoint: subject_token = the web app access_token, requested_token_type = id-jag, audience = the gateway authorization server issuer, scope = the gateway scope, private_key_jwt as the agent.' },
       { id: 'T3', title: 'Access Token Request (Gateway AS)', from: 'Agent', to: 'Okta (Gateway AS)', description: 'RFC 7523 jwt-bearer grant with the id-JAG at the gateway authorization server token endpoint, private_key_jwt as the agent. Returns the gateway access token (with an act claim for the agent).' },
@@ -1927,7 +1927,7 @@ export const ARCHITECTURE = {
 };
 
 // ── Authentication Patterns ──
-// Same chain as 'xaa' (Login as agent); only the agent's client authentication at
+// Same chain as 'xaa' (Initiate with id_token); only the agent's client authentication at
 // T1/T2/T3 differs. One builder keeps the four entries consistent.
 const AUTH_PATTERN_ARCH = {
   pkjwt: {
@@ -1962,6 +1962,14 @@ const AUTH_PATTERN_ARCH = {
     summary:
       'Instead of pre-registering the agent and pasting keys into the console, the agent describes itself in a metadata document it hosts at its client_id URL. Okta resolves that URL, trusts the domain, and verifies the agent’s signed assertion against the jwks_uri the document names — key rotation is just a change to the hosted JWKS.',
   },
+  spiffe: {
+    usedFor:
+      'Used for attested workloads — agents running on Kubernetes, VMs or cloud instances where SPIRE attests the workload (node + workload selectors) and hands it a short-lived SPIFFE identity. No key, secret or certificate is provisioned into the agent or registered in Okta.',
+    how: 'SPIFFE — a JWT-SVID minted by SPIRE for the agent’s SPIFFE ID (sub = spiffe://<trust-domain>/<workload>, aud = the authorization server), sent with client_assertion_type = urn:ietf:params:oauth:client-assertion-type:jwt-spiffe',
+    wire: 'client_assertion_type=…:jwt-spiffe + client_assertion=<JWT-SVID>',
+    summary:
+      'Okta trusts the SPIRE trust domain (its JWKS) and maps the SPIFFE ID to the agent. Before each /token call the agent asks SPIRE for a JWT-SVID with that authorization server as the audience; Okta checks the SVID’s signature, trust domain, audience and expiry. Credentials rotate automatically — every SVID lives for minutes.',
+  },
 };
 
 function authPatternArchitecture(pattern) {
@@ -1974,8 +1982,14 @@ function authPatternArchitecture(pattern) {
     IdP->>A: GET jwks_uri
     A-->>IdP: Agent public keys`
       : '';
+  const svid = pattern === 'spiffe'
+    ? (step) => `
+    A->>SP: Fetch JWT-SVID (aud = ${step})
+    SP-->>A: JWT-SVID (spiffe://…)`
+    : () => '';
+  const authLabel = pattern === 'public' ? 'client_id only' : pattern === 'secret' ? 'client secret' : pattern === 'spiffe' ? 'JWT-SVID' : 'private_key_jwt';
   return {
-    summary: `${a.usedFor} ${a.summary} The chain is otherwise identical to HI - Cross-App Access (Login as agent): the agent is the OIDC client, its id_token is exchanged for an id-JAG, the id-JAG for a resource access token, and the inventory MCP validates that token.`,
+    summary: `${a.usedFor} ${a.summary} The chain is otherwise identical to HI - Cross-App Access (Initiate with id_token): the agent is the OIDC client, its id_token is exchanged for an id-JAG, the id-JAG for a resource access token, and the inventory MCP validates that token.`,
     steps: [
       {
         id: 'T0',
@@ -2020,17 +2034,17 @@ function authPatternArchitecture(pattern) {
     participant A as Agent (OIDC client)
     participant IdP as Okta (IdP)
     participant R as Resource Auth Server
-    participant M as Inventory MCP
+    participant M as Inventory MCP${pattern === 'spiffe' ? '\n    participant SP as SPIRE (SPIFFE)' : ''}
 
     U->>A: Open the agent app, start the flow
     A-->>U: Redirect to Okta /authorize (code + PKCE)
     U->>IdP: T0 GET /authorize, then authenticate${cimdFetch}
     IdP-->>U: T0 302 to agent /callback with code
-    U->>A: GET /callback with code
-    A->>IdP: T1 POST /token (code + verifier + ${pattern === 'public' ? 'client_id only' : pattern === 'secret' ? 'client secret' : 'private_key_jwt'})
-    IdP-->>A: id_token (held in the agent session)
+    U->>A: GET /callback with code${svid('login AS')}
+    A->>IdP: T1 POST /token (code + verifier + ${authLabel})
+    IdP-->>A: id_token (held in the agent session)${svid('org AS')}
     A->>IdP: T2 Token Exchange (subject: id_token)
-    IdP-->>A: id-JAG
+    IdP-->>A: id-JAG${svid('resource AS')}
     A->>R: T3 JWT-Bearer (assertion: id-JAG)
     R-->>A: Access Token
     A->>M: T4 Tool call (Bearer Access Token)

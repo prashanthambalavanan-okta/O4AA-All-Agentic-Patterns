@@ -1,10 +1,11 @@
-// Authentication Patterns — the same "HI - Cross-App Access (Login as agent)" chain
+// Authentication Patterns — the same "HI - Cross-App Access (Initiate with id_token)" chain
 // run by four different agents, each authenticating to Okta a different way:
 //
 //   pkjwt  — private_key_jwt          (signed client_assertion)
 //   secret — client_secret_basic/post (shared secret)
 //   public — none                     (client_id only; PKCE protects the code)
 //   cimd   — Client ID Metadata Document (client_id is a URL; keys via jwks_uri)
+//   spiffe — SPIFFE JWT-SVID from SPIRE  (client_assertion_type = jwt-spiffe)
 //
 // clientAuth() is the one place that difference lives; T1 (login), T2 (id-JAG) and
 // T3 (resource token) all go through it, so every step on the wire shows the pattern.
@@ -15,6 +16,7 @@ import { publicJwks } from '../util/privateKey.js';
 import { callMcpTool } from '../mcp/inventoryServer.js';
 import { validateAccessToken } from '../util/verifyToken.js';
 import { buildMcpStep, summarize } from './mcpStep.js';
+import { CLIENT_ASSERTION_TYPE_SPIFFE, fetchJwtSvid, svidAudience, svidSource, describeSvid } from './spiffe.js';
 
 const GRANT_TOKEN_EXCHANGE = 'urn:ietf:params:oauth:grant-type:token-exchange';
 const GRANT_JWT_BEARER = 'urn:ietf:params:oauth:grant-type:jwt-bearer';
@@ -39,6 +41,9 @@ export function agentProblems(agent) {
     // CIMD derives its kid from the key; the console-registered pkjwt agent needs the real one.
     if (!agent.kid && agent.id !== 'cimd') p.push(`set ${envPrefix}_KID (or AGENT_KID)`);
   }
+  if (agent.tokenAuthMethod === 'spiffe_jwt' && !svidSource(agent.spiffe)) {
+    p.push('set SPIFFE_SVID_URL, SPIFFE_SVID_COMMAND or SPIFFE_JWT_SVID (where to get a JWT-SVID from SPIRE)');
+  }
   if (agent.tokenAuthMethod.startsWith('client_secret') && !agent.clientSecret) {
     p.push(`set ${envPrefix}_CLIENT_SECRET`);
   }
@@ -50,6 +55,7 @@ const METHOD_DESC = {
   client_secret_basic: 'client_secret_basic — Authorization: Basic base64(client_id:client_secret)',
   client_secret_post: 'client_secret_post — client_id + client_secret in the request body',
   none: 'none — client_id only; nothing proves which software is calling',
+  spiffe_jwt: 'SPIFFE — client_assertion = a JWT-SVID issued by SPIRE (client_assertion_type = jwt-spiffe); Okta verifies it against the trusted SPIFFE trust domain',
 };
 
 /**
@@ -99,6 +105,14 @@ export async function clientAuth(agent, tokenUrl) {
           }),
         },
       };
+    case 'spiffe_jwt': {
+      const r = await fetchJwtSvid(agent.spiffe, svidAudience(agent.spiffe, tokenUrl));
+      return {
+        headers: {},
+        params: { client_id: agent.clientId, client_assertion_type: CLIENT_ASSERTION_TYPE_SPIFFE, client_assertion: r.svid },
+        note: describeSvid(r),
+      };
+    }
     case 'client_secret_basic': {
       // RFC 6749 §2.3.1: form-urlencode id and secret before base64.
       const creds = `${encodeURIComponent(agent.clientId)}:${encodeURIComponent(agent.clientSecret)}`;
@@ -140,7 +154,7 @@ function failedStep(meta, url, err) {
   };
 }
 
-async function postAs(agent, meta, url, params) {
+export async function postAs(agent, meta, url, params) {
   let auth;
   try {
     auth = await clientAuth(agent, url);
@@ -149,7 +163,7 @@ async function postAs(agent, meta, url, params) {
     return { step: failedStep(meta, url, err), responseBody: null, ok: false };
   }
   const { captured, responseBody, ok } = await captureFormPost(meta, url, auth.headers, { ...params, ...auth.params });
-  captured.note = authNote(agent, 'token');
+  captured.note = authNote(agent, 'token') + (auth.note ? ` ${auth.note}.` : '');
   return { step: redactSecret(captured, agent), responseBody, ok };
 }
 

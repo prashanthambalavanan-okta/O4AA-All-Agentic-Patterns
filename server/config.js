@@ -80,7 +80,7 @@ const real = (v) => (v && !PLACEHOLDER.test(v) ? v : undefined);
 const A2A_OKTA_ISSUER = real(process.env.A2A_OKTA_ISSUER);
 
 // ── Authentication Patterns — config from .env.auth-patterns ──
-// Four agents, same "HI - Cross-App Access (Login as agent)" chain, each authenticating
+// Four agents, same "HI - Cross-App Access (Initiate with id_token)" chain, each authenticating
 // to Okta differently. The agent is the OIDC client for T0/T1 AND the client at T2/T3.
 const APP_BASE_URL = (process.env.APP_BASE_URL || `http://localhost:${process.env.PORT || 8080}`).replace(/\/$/, '');
 const AUTHP_ISSUER = process.env.AUTH_PATTERNS_ISSUER || process.env.OKTA_ISSUER;
@@ -147,7 +147,7 @@ export const config = {
     clientSecret: process.env.OKTA_CLIENT_SECRET,
   },
 
-  // HI - Cross-App Access (Login as Web App). A separate confidential web app,
+  // HI - Cross-App Access (Initiate with access_token). A separate confidential web app,
   // authenticated with a client secret (not private_key_jwt) — its /authorize call
   // carries a 'resource' param, and its ACCESS token (not id_token) is the T2
   // token-exchange subject for the same agent/resource chain as the 'xaa' flow.
@@ -339,6 +339,26 @@ export const config = {
         kid: process.env.CIMD_AGENT_KID || undefined,
         redirectUri: authpRedirect('cimd'),
       },
+      spiffe: {
+        id: 'spiffe',
+        label: 'SPIFFE (JWT-SVID)',
+        // The agent (workload principal) in Okta; it authenticates with a SPIRE-issued JWT-SVID.
+        clientId: real(process.env.SPIFFE_AGENT_CLIENT_ID),
+        tokenAuthMethod: 'spiffe_jwt',
+        redirectUri: authpRedirect('spiffe'),
+        spiffe: {
+          // Where the JWT-SVID comes from — see server/xaa/spiffe.js.
+          svidUrl: process.env.SPIFFE_SVID_URL || undefined,
+          svidUrlToken: process.env.SPIFFE_SVID_URL_TOKEN || undefined,
+          svidCommand: process.env.SPIFFE_SVID_COMMAND || undefined,
+          svid: process.env.SPIFFE_JWT_SVID || undefined,
+          // Expected sub of the SVID (e.g. spiffe://example.org/agent); blank = not checked.
+          spiffeId: process.env.SPIFFE_ID || undefined,
+          // Force one SVID audience for every call; blank = the issuer of the AS being called.
+          audience: process.env.SPIFFE_SVID_AUDIENCE || undefined,
+          timeoutMs: Number(process.env.SPIFFE_SVID_TIMEOUT_MS) || 15000,
+        },
+      },
     },
   },
 
@@ -444,7 +464,7 @@ export const config = {
     cloudId: process.env.AGENT_GATEWAY_CLOUD_ID || process.env.ATLASSIAN_CLOUD_ID || undefined,
     // Register this redirect URI on the OAuth client.
     redirectUri: process.env.AGENT_GATEWAY_REDIRECT_URI || `${APP_BASE_URL}/api/agent-gateway/callback`,
-    // Okta Agent Gateway — Cross-App Access (Login as Web App). The web app login's access
+    // Okta Agent Gateway — Cross-App Access (Initiate with access_token). The web app login's access
     // token → ID-JAG at the org AS (audience = the gateway authorization server) →
     // jwt-bearer at the gateway AS → gateway tools/list. Same agent client as xaa-webapp.
     xaa: {
