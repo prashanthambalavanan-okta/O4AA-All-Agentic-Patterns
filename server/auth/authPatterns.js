@@ -9,7 +9,7 @@ import { Issuer, generators } from 'openid-client';
 import { config } from '../config.js';
 import { privateJwks, publicJwks } from '../util/privateKey.js';
 import { buildAuthorizeStep, buildLoginStep, promptParam, captureTokenRequests, takeSentTokenRequest } from './oidc.js';
-import { AUTH_PATTERN_IDS, getAgent, agentProblems, signingKid, authNote, postAs } from '../xaa/authPatternFlow.js';
+import { AUTH_PATTERN_IDS, getAgent, agentProblems, signingKid, authNote, postAs, numberSteps } from '../xaa/authPatternFlow.js';
 import { decodeJwt } from '../util/jwt.js';
 
 const ap = config.authPatterns;
@@ -194,7 +194,10 @@ async function spiffeCallback(req, res, agent, pkce, params) {
     [agent.id]: {
       user: { sub: claims.sub, name: claims.name, email: claims.email },
       idToken,
-      loginStep: [{ ...buildAuthorizeStep(loginCfg, pkce.authorizeUrl, pkce.state), note: authNote(agent, 'authorize') }, t1.step],
+      loginStep: numberSteps(
+        [{ ...buildAuthorizeStep(loginCfg, pkce.authorizeUrl, pkce.state), note: authNote(agent, 'authorize') }, ...t1.preSteps, t1.step],
+        0
+      ),
     },
   };
   delete req.session.authpPkce;

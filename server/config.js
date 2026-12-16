@@ -349,13 +349,20 @@ export const config = {
         spiffe: {
           // Where the JWT-SVID comes from — see server/xaa/spiffe.js.
           svidUrl: process.env.SPIFFE_SVID_URL || undefined,
-          svidUrlToken: process.env.SPIFFE_SVID_URL_TOKEN || undefined,
+          // Static API key sent as "Authorization: Bearer <key>" to the SVID endpoint.
+          svidUrlToken: process.env.SPIFFE_SVID_API_KEY || process.env.SPIFFE_SVID_URL_TOKEN || undefined,
+          // "agent" sent in the SVID URL request body (which workload's SVID to mint).
+          svidAgent: process.env.SPIFFE_SVID_AGENT || undefined,
           svidCommand: process.env.SPIFFE_SVID_COMMAND || undefined,
           svid: process.env.SPIFFE_JWT_SVID || undefined,
           // Expected sub of the SVID (e.g. spiffe://example.org/agent); blank = not checked.
           spiffeId: process.env.SPIFFE_ID || undefined,
           // Force one SVID audience for every call; blank = the issuer of the AS being called.
           audience: process.env.SPIFFE_SVID_AUDIENCE || undefined,
+          // Per-hop overrides: org AS (login + id-JAG) defaults to the org URL,
+          // the MCP AS (resource access token) to its issuer URL.
+          orgAudience: process.env.SPIFFE_SVID_AUDIENCE_ORG || undefined,
+          mcpAudience: process.env.SPIFFE_SVID_AUDIENCE_MCP || undefined,
           timeoutMs: Number(process.env.SPIFFE_SVID_TIMEOUT_MS) || 15000,
         },
       },

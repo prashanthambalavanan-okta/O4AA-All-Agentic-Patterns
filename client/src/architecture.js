@@ -1982,73 +1982,94 @@ function authPatternArchitecture(pattern) {
     IdP->>A: GET jwks_uri
     A-->>IdP: Agent public keys`
       : '';
-  const svid = pattern === 'spiffe'
-    ? (step) => `
-    A->>SP: Fetch JWT-SVID (aud = ${step})
-    SP-->>A: JWT-SVID (spiffe://…)`
-    : () => '';
-  const authLabel = pattern === 'public' ? 'client_id only' : pattern === 'secret' ? 'client secret' : pattern === 'spiffe' ? 'JWT-SVID' : 'private_key_jwt';
+  const spiffe = pattern === 'spiffe';
+  const authLabel = pattern === 'public' ? 'client_id only' : pattern === 'secret' ? 'client secret' : spiffe ? 'JWT-SVID' : 'private_key_jwt';
+
+  // SPIFFE: before each /token call the agent fetches a JWT-SVID from the SVID broker, and each
+  // fetch is a numbered step of its own. Numbers are assigned in order, so T1… shift by one per fetch.
+  const svidStep = (aud, why) => ({
+    title: `JWT-SVID Request (aud = ${aud})`,
+    from: 'Agent',
+    to: 'SVID Broker (SPIFFE)',
+    description: `POST {"agent", "audience": "${aud}"} to the SVID broker (Authorization: Bearer <API key>). It returns a JWT-SVID with sub = the agent’s SPIFFE ID and aud = ${aud} — ${why}.`,
+    msg: `Fetch JWT-SVID (aud = ${aud})`,
+    reply: 'JWT-SVID (spiffe://…)',
+    to_: 'SP',
+  });
+  const list = [
+    {
+      title: 'Authorization Request',
+      from: 'User (browser)',
+      to: 'Okta (IdP)',
+      description:
+        'The agent redirects the browser to /authorize with its client_id, response_type=code and PKCE (S256).' +
+        (pattern === 'cimd' ? ' Because the client_id is a URL, Okta fetches the metadata document first to validate the redirect_uri.' : ''),
+      raw: `    U->>IdP: {id} GET /authorize, then authenticate${cimdFetch}
+    IdP-->>U: {id} 302 to agent /callback with code
+    U->>A: GET /callback with code`,
+    },
+    ...(spiffe ? [svidStep('Okta org URL', 'the org authorization server that redeems the login code')] : []),
+    {
+      title: 'Agent Login',
+      from: 'Agent',
+      to: 'Okta (IdP)',
+      description: `The agent redeems the code at /token, authenticating with ${a.how}. On the wire: ${a.wire}.`,
+      msg: `POST /token (code + verifier + ${authLabel})`,
+      reply: 'id_token (held in the agent session)',
+      to_: 'IdP',
+    },
+    ...(spiffe ? [svidStep('Okta org URL', 'the org authorization server that issues the id-JAG (reused from the login if still valid)')] : []),
+    {
+      title: 'ID-JAG Request for Inventory MCP',
+      from: 'Agent',
+      to: 'Okta (IdP)',
+      description: `RFC 8693 token-exchange: subject_token = the id_token from the login, requested_token_type = id-JAG. Same client authentication: ${a.wire}.`,
+      msg: 'Token Exchange (subject: id_token)',
+      reply: 'id-JAG',
+      to_: 'IdP',
+    },
+    ...(spiffe ? [svidStep('MCP authorization server issuer', 'the resource authorization server that redeems the id-JAG')] : []),
+    {
+      title: 'Access Token Request',
+      from: 'Agent',
+      to: 'Resource Auth Server',
+      description: `RFC 7523 JWT-Bearer grant with assertion = the id-JAG. The resource auth server authenticates the same agent the same way (${a.wire}).`,
+      msg: 'JWT-Bearer (assertion: id-JAG)',
+      reply: 'Access Token',
+      to_: 'R',
+    },
+    {
+      title: 'MCP Tool Call',
+      from: 'Agent',
+      to: 'Inventory MCP',
+      description: 'Bearer access token; the MCP verifies its signature (JWKS) and required scope before running the tool.',
+      msg: 'Tool call (Bearer Access Token)',
+      reply: 'Validated response',
+      to_: 'M',
+    },
+  ].map((st, i) => ({ ...st, id: `T${i}` }));
+
+  const lines = list
+    .map((st) =>
+      st.raw
+        ? st.raw.split('{id}').join(st.id)
+        : `    A->>${st.to_}: ${st.id} ${st.msg}\n    ${st.to_}-->>A: ${st.reply}`
+    )
+    .join('\n');
+
   return {
     summary: `${a.usedFor} ${a.summary} The chain is otherwise identical to HI - Cross-App Access (Initiate with id_token): the agent is the OIDC client, its id_token is exchanged for an id-JAG, the id-JAG for a resource access token, and the inventory MCP validates that token.`,
-    steps: [
-      {
-        id: 'T0',
-        title: 'Authorization Request',
-        from: 'User (browser)',
-        to: 'Okta (IdP)',
-        description:
-          'The agent redirects the browser to /authorize with its client_id, response_type=code and PKCE (S256).' +
-          (pattern === 'cimd' ? ' Because the client_id is a URL, Okta fetches the metadata document first to validate the redirect_uri.' : ''),
-      },
-      {
-        id: 'T1',
-        title: 'Agent Login',
-        from: 'Agent',
-        to: 'Okta (IdP)',
-        description: `The agent redeems the code at /token, authenticating with ${a.how}. On the wire: ${a.wire}.`,
-      },
-      {
-        id: 'T2',
-        title: 'ID-JAG Request for Inventory MCP',
-        from: 'Agent',
-        to: 'Okta (IdP)',
-        description: `RFC 8693 token-exchange: subject_token = the id_token from T1, requested_token_type = id-JAG. Same client authentication: ${a.wire}.`,
-      },
-      {
-        id: 'T3',
-        title: 'Access Token Request',
-        from: 'Agent',
-        to: 'Resource Auth Server',
-        description: `RFC 7523 JWT-Bearer grant with assertion = the id-JAG. The resource auth server authenticates the same agent the same way (${a.wire}).`,
-      },
-      {
-        id: 'T4',
-        title: 'MCP Tool Call',
-        from: 'Agent',
-        to: 'Inventory MCP',
-        description: 'Bearer access token; the MCP verifies its signature (JWKS) and required scope before running the tool.',
-      },
-    ],
+    steps: list.map(({ id, title, from, to, description }) => ({ id, title, from, to, description })),
     diagram: `sequenceDiagram
     participant U as User (browser)
-    participant A as Agent (OIDC client)
+    participant A as Agent (OIDC client)${spiffe ? '\n    participant SP as SVID Broker (SPIFFE)' : ''}
     participant IdP as Okta (IdP)
     participant R as Resource Auth Server
-    participant M as Inventory MCP${pattern === 'spiffe' ? '\n    participant SP as SPIRE (SPIFFE)' : ''}
+    participant M as Inventory MCP
 
     U->>A: Open the agent app, start the flow
     A-->>U: Redirect to Okta /authorize (code + PKCE)
-    U->>IdP: T0 GET /authorize, then authenticate${cimdFetch}
-    IdP-->>U: T0 302 to agent /callback with code
-    U->>A: GET /callback with code${svid('login AS')}
-    A->>IdP: T1 POST /token (code + verifier + ${authLabel})
-    IdP-->>A: id_token (held in the agent session)${svid('org AS')}
-    A->>IdP: T2 Token Exchange (subject: id_token)
-    IdP-->>A: id-JAG${svid('resource AS')}
-    A->>R: T3 JWT-Bearer (assertion: id-JAG)
-    R-->>A: Access Token
-    A->>M: T4 Tool call (Bearer Access Token)
-    M-->>A: Validated response
+${lines}
     A-->>U: Answer rendered in the agent UI`,
   };
 }

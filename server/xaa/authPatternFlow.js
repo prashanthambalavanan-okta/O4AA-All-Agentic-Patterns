@@ -111,6 +111,7 @@ export async function clientAuth(agent, tokenUrl) {
         headers: {},
         params: { client_id: agent.clientId, client_assertion_type: CLIENT_ASSERTION_TYPE_SPIFFE, client_assertion: r.svid },
         note: describeSvid(r),
+        preSteps: r.step ? [r.step] : [],
       };
     }
     case 'client_secret_basic': {
@@ -160,11 +161,11 @@ export async function postAs(agent, meta, url, params) {
     auth = await clientAuth(agent, url);
   } catch (err) {
     console.error(`[${meta.id}] ${agent.id} client auth failed:`, err);
-    return { step: failedStep(meta, url, err), responseBody: null, ok: false };
+    return { step: failedStep(meta, url, err), preSteps: err.step ? [err.step] : [], responseBody: null, ok: false };
   }
   const { captured, responseBody, ok } = await captureFormPost(meta, url, auth.headers, { ...params, ...auth.params });
   captured.note = authNote(agent, 'token') + (auth.note ? ` ${auth.note}.` : '');
-  return { step: redactSecret(captured, agent), responseBody, ok };
+  return { step: redactSecret(captured, agent), preSteps: auth.preSteps || [], responseBody, ok };
 }
 
 /** T2 — token-exchange: id_token → id-JAG, authenticated with the agent's own pattern. */
@@ -199,33 +200,52 @@ export async function redeemPatternIdJag(agent, idJag) {
   return { ...r, accessToken: r.ok ? r.responseBody.access_token : null };
 }
 
-/** T2 → T3 → T4 for one pattern. T0/T1 (the agent's own login) are prepended client-side. */
+// Number steps T<start>, T<start+1>, … in order, so extra calls (the SPIFFE broker's
+// JWT-SVID fetch before each /token call) get their own number like every other request.
+export function numberSteps(list, start) {
+  list.forEach((st, i) => { st.id = `T${start + i}`; });
+  return list;
+}
+
+/** Steps in the agent's login (T0 authorize, [SVID], T1 token) — where the chat's numbering continues. */
+function loginStepCount(agent) {
+  return agent.tokenAuthMethod === 'spiffe_jwt' && svidSource(agent.spiffe) === 'url' ? 3 : 2;
+}
+
+/** id-JAG → access token → MCP for one pattern. The agent's login steps are prepended client-side. */
 export async function runAuthPatternFlow(pattern, idToken, toolName, steps) {
   const agent = getAgent(pattern);
   if (!agent) return `Unknown authentication pattern '${pattern}'.`;
   const problems = agentProblems(agent);
   if (problems.length) return `The ${agent.label} agent is not configured — ${problems.join('; ')}.`;
 
-  const t2 = await requestPatternIdJag(agent, idToken);
-  steps.push(t2.step);
-  if (!t2.ok) return 'The token exchange (id-JAG) request failed — see step T2 for the error response.';
+  const mine = [];
+  const add = (...st) => { mine.push(...st); numberSteps(mine, loginStepCount(agent)); };
+  try {
+    const t2 = await requestPatternIdJag(agent, idToken);
+    add(...t2.preSteps, t2.step);
+    if (!t2.ok) return `The token exchange (id-JAG) request failed — see step ${t2.step.id} for the error response.`;
 
-  const t3 = await redeemPatternIdJag(agent, t2.idJag);
-  steps.push(t3.step);
-  if (!t3.ok) return 'The access token request failed — see step T3 for the error response.';
+    const t3 = await redeemPatternIdJag(agent, t2.idJag);
+    add(...t3.preSteps, t3.step);
+    if (!t3.ok) return `The access token request failed — see step ${t3.step.id} for the error response.`;
 
-  const requiredScopes = (config.resource.scopes || '').split(' ').filter(Boolean);
-  const validation = await validateAccessToken(t3.accessToken, requiredScopes);
-  if (!validation.ok) {
-    steps.push(buildMcpStep(toolName, t3.accessToken, null, validation));
-    return validation.verified
-      ? `Access denied: the token is missing the required scope(s) ${requiredScopes.join(', ')}. See step T4.`
-      : `Access denied: the access token failed validation${validation.error ? ` (${validation.error})` : ''}. See step T4.`;
+    const requiredScopes = (config.resource.scopes || '').split(' ').filter(Boolean);
+    const validation = await validateAccessToken(t3.accessToken, requiredScopes);
+    if (!validation.ok) {
+      const mcp = buildMcpStep(toolName, t3.accessToken, null, validation);
+      add(mcp);
+      return validation.verified
+        ? `Access denied: the token is missing the required scope(s) ${requiredScopes.join(', ')}. See step ${mcp.id}.`
+        : `Access denied: the access token failed validation${validation.error ? ` (${validation.error})` : ''}. See step ${mcp.id}.`;
+    }
+
+    const result = await callMcpTool(toolName);
+    add(buildMcpStep(toolName, t3.accessToken, result, validation));
+    return summarize(toolName, result);
+  } finally {
+    steps.push(...mine);
   }
-
-  const result = await callMcpTool(toolName);
-  steps.push(buildMcpStep(toolName, t3.accessToken, result, validation));
-  return summarize(toolName, result);
 }
 
 /** /api/me payload: per-pattern login state + whether each agent is configured. */
