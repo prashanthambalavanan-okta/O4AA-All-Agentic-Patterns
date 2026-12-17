@@ -16,6 +16,12 @@ import SamlSetup from './components/SamlSetup.jsx';
 export default function App() {
   const [state, setState] = useState({ loading: true });
   const [flowId, setFlowId] = useState(null); // null = explorer
+  // Pattern maps: show roadmap items too (off = only what is supported today).
+  const [showRoadmap, setShowRoadmap] = useState(() => sessionStorage.getItem('pm-show-roadmap') === '1');
+  const toggleRoadmap = (on) => {
+    setShowRoadmap(on);
+    sessionStorage.setItem('pm-show-roadmap', on ? '1' : '0');
+  };
   // Explorer selection, mirrored to the URL hash so it is linkable and survives login round-trips.
   const [nav, setNav] = useState(() => parseHash(window.location.hash));
   function changeNav(next) {
@@ -209,13 +215,21 @@ export default function App() {
                 {r.label}
               </button>
             ))}
+            {isMapRoot(nav.root) && !nav.node && (
+              // Far right of the tab bar (under Sign out); only on the HI / NHI maps.
+              <label className="switch root-roadmap">
+                <input type="checkbox" checked={showRoadmap} onChange={(e) => toggleRoadmap(e.target.checked)} />
+                <span className="switch-track"><span className="switch-thumb" /></span>
+                <span>Show roadmap</span>
+              </label>
+            )}
           </div>
           {isMapRoot(nav.root) ? (
             nav.node ? (
               <PatternPage key={nav.node} id={nav.node} onNav={openNode} onOpen={selectFlow}
                 onTester={state.testerEnabled ? openTester : null} hiddenFlows={hidden} />
             ) : (
-              <PatternMap identity={MAP_ROOTS[nav.root]} onOpen={openNode} hiddenFlows={hidden} />
+              <PatternMap identity={MAP_ROOTS[nav.root]} onOpen={openNode} hiddenFlows={hidden} showRoadmap={showRoadmap} />
             )
           ) : (
             <PatternExplorer

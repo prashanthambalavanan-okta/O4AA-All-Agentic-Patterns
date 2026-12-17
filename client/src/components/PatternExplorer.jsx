@@ -59,7 +59,7 @@ const colorOf = (identity) => (identity === 'NHI' ? 'var(--nhi)' : 'var(--hi)');
  */
 export default function PatternExplorer({ nav, onNav, onOpen, onTester, authp = {}, hiddenFlows = [] }) {
   const stripRef = useRef(null);
-  const [view, setView] = useState(() => sessionStorage.getItem(VIEW_KEY) || 'tree');
+  const [view, setView] = useState(() => sessionStorage.getItem(VIEW_KEY) || 'blocks');
   const chooseView = (v) => { sessionStorage.setItem(VIEW_KEY, v); setView(v); };
   const prevCount = useRef(0);
   const kbd = useRef(false);

@@ -103,7 +103,10 @@ function useConnectors(ref, deps) {
       // Left side: who → agent, the agent's branches to Agent 2 and the gateway, chaining.
       arrow(elbow(who.r, who.y, agent.l - GAP, agent.y, agent.l - 14), 'who');
       // The agent's trunk drops just right of its box, leaving a run before Agent 2's arrowhead.
-      const t1 = Math.min(agent.r + 8, agent2.l - 16);
+      // The trunk stays inside the agent lane: 10px left of the lane's dashed separator, and
+      // clear of the agent box. The run to Agent 2 then crosses the separator to its arrowhead.
+      const lane2 = q('.pm-lane-2');
+      const t1 = Math.max(agent.r + 8, (lane2 ? lane2.r : agent.r + 20) - 10);
       arrow(elbow(agent.r, agent.y, agent2.l - GAP, agent2.y, t1), 'a-a2');
       // Agent 2 drops from its own bottom edge; the agent's line and Agent 2's merge on the
       // gateway's centre line and share one arrowhead into it.
@@ -189,23 +192,21 @@ function Legend({ identity, showRoadmap }) {
   );
 }
 
-const ROADMAP_KEY = 'pm-show-roadmap';
-
-export default function PatternMap({ identity, onOpen, hiddenFlows = [] }) {
-  // Off by default: only what is supported today (green and yellow) is shown.
-  const [showRoadmap, setShowRoadmap] = useState(() => sessionStorage.getItem(ROADMAP_KEY) === '1');
-  const toggleRoadmap = (on) => {
-    setShowRoadmap(on);
-    sessionStorage.setItem(ROADMAP_KEY, on ? '1' : '0');
-  };
+// The "Show roadmap" toggle lives in the tab bar (App); off = only what is supported today.
+export default function PatternMap({ identity, onOpen, hiddenFlows = [], showRoadmap = false }) {
   const map = visibleMap(identity, showRoadmap);
   const ref = useRef(null);
   const geo = useConnectors(ref, [identity, hiddenFlows.join(), showRoadmap]);
   const actor = identity === 'NHI' ? 'nhi' : 'hi';
+  // Shorter maps get more air so they fill the page instead of hugging the top:
+  // roomy (≤10 rows, NHI without the roadmap), airy (≤15 rows, HI without the roadmap).
+  const rows = Object.values(map.bands).filter(Boolean)
+    .reduce((n, groups) => n + groups.reduce((m, g) => m + Math.max(1, g.mechs.length), 0), 0);
+  const spacing = rows <= 10 ? ' pm-roomy' : rows <= 15 ? ' pm-airy' : '';
   const open = (id) => onOpen(id);
 
   return (
-    <div className={`pm pm-${actor}`}>
+    <div className={`pm pm-${actor}${spacing}`}>
       <div className="pm-wrap">
       <header className="pm-head">
         <p className="pm-lede">{identity === 'NHI'
@@ -216,11 +217,6 @@ export default function PatternMap({ identity, onOpen, hiddenFlows = [] }) {
           <li><b>2</b>Click any box for details</li>
           <li><b>3</b><span className="pm-how-live">Green</span>boxes have flows you can run live</li>
         </ol>
-        <label className="switch pm-roadmap-toggle">
-          <input type="checkbox" checked={showRoadmap} onChange={(e) => toggleRoadmap(e.target.checked)} />
-          <span className="switch-track"><span className="switch-thumb" /></span>
-          <span>Show roadmap</span>
-        </label>
         {map.note && <div className="pm-note">{map.note}</div>}
       </header>
       <div className="pm-grid" ref={ref}>
